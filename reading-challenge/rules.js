@@ -20,6 +20,29 @@ var Rules = (function () {
     for (var r = start.rank + 1; r <= rank; r++) used += booksForRank(r);
     return booksForRank(rank + 1) - (books - start.books - used);
   }
+  // Rank points (rule from 30 Nov 2026; study days count from the start day the page passes, 14 Nov): +1 for each day with study that gives EXP, +3 for each book passed,
+  // counting on from where the child was at the start (books beyond start.books, study days from the start day).
+  // Reaching rank r (0-based; shown as Rank r + 1) costs r + 8 points: Rank 10 needs 17, CHAMPION (Rank 21) 28.
+  var BOOK_POINTS = 3;
+  function pointsForRank(r) { return r + 8; }
+  function rankPoints(start, books, days) { return Math.max(0, books - start.books) * BOOK_POINTS + Math.max(0, days); }
+  function rankFromPoints(start, points) {
+    var rank = start.rank, left = Math.max(0, points);
+    while (rank < MAX_RANK && left >= pointsForRank(rank + 1)) { left -= pointsForRank(rank + 1); rank++; }
+    return rank;
+  }
+  // Points still needed to reach a rank (0 when it is already reached).
+  function pointsToRank(start, points, rank) {
+    var need = 0;
+    for (var r = start.rank + 1; r <= rank; r++) need += pointsForRank(r);
+    return Math.max(0, need - points);
+  }
+  // Different UK days among these times (ms) on or after the day `fromKey` (YYYY-MM-DD).
+  function studyDays(times, fromKey) {
+    var seen = {}, n = 0;
+    (times || []).forEach(function (ms) { var k = dayKey(ms); if (k >= fromKey && !seen[k]) { seen[k] = true; n++; } });
+    return n;
+  }
   // The calendar day in the UK (the family's day), whatever zone the device is set to: YYYY-MM-DD.
   var londonDay = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" });
   function dayKey(ms) {
@@ -63,6 +86,6 @@ var Rules = (function () {
     for (var i = 0; i < (windows || []).length; i++) if (inEvent(ms, windows[i])) return true;
     return false;
   }
-  return { MAX_RANK: MAX_RANK, booksForRank: booksForRank, rankFromBooks: rankFromBooks, booksToNextRank: booksToNextRank, nextTarget: nextTarget, rankStep: rankStep, dayKey: dayKey, inEvent: inEvent, inAnyEvent: inAnyEvent, addDays: addDays, weekStart: weekStart };
+  return { BOOK_POINTS: BOOK_POINTS, pointsForRank: pointsForRank, rankPoints: rankPoints, rankFromPoints: rankFromPoints, pointsToRank: pointsToRank, studyDays: studyDays, MAX_RANK: MAX_RANK, booksForRank: booksForRank, rankFromBooks: rankFromBooks, booksToNextRank: booksToNextRank, nextTarget: nextTarget, rankStep: rankStep, dayKey: dayKey, inEvent: inEvent, inAnyEvent: inAnyEvent, addDays: addDays, weekStart: weekStart };
 })();
 if (typeof module !== "undefined") module.exports = Rules;

@@ -171,6 +171,7 @@
   .tier-pick.got { color: #1d7a3a; }
   .tier .btn.tier-btn { margin-top: 6px; padding: 6px 8px; font-size: 13px; animation: tierGlow 1.2s ease-in-out infinite alternate; }
   @media (prefers-reduced-motion: reduce) { .tier .btn.tier-btn { animation: none; } }
+  .rank-rule { display: block; margin-top: 4px; font-size: 13px; font-weight: bold; color: var(--purple); }
   .rank-next { margin-top: 6px; font-size: 14px; font-weight: bold; color: var(--purple); }
   .rank { display: inline-block; margin-top: 4px; background: var(--yellow); color: #000; padding: 2px 10px; border-radius: 12px; font-weight: bold; font-size: 14px; }
 
@@ -729,7 +730,7 @@
   var REFRESH_MS = 60000;
   // Change on every release: a page left open with older code reloads itself,
   // so every phone works out the same Pokémon.
-  var APP_VERSION = "2026-11-27-3";
+  var APP_VERSION = "2026-11-30-1";
   // Sent with every change; the sheet refuses changes from older pages (MIN_CLIENT_GEN in Code.gs).
   var CLIENT_GEN = 19;
   var STORAGE_KEY = "htrc-2026-autumn-v3";
@@ -738,6 +739,8 @@
   var HALF_TERM_DAYS = 16;
   // Where each child was when ranks started to come from books passed (the 14 Nov snapshot).
   var RANK_START = { taiga: { rank: 7, books: 5 }, leo: { rank: 8, books: 6 }, yudai: { rank: 13, books: 13 } };
+  // Study days count for rank points from this UK day (the start of the regular mode). See Rules.rankPoints.
+  var RANK_DAYS_FROM = "2026-11-14";
   var PASS_RATE = 0.8;
   var BURST_RATE = 0.9;
   var CATCH_WOBBLE_MS = 1500;
@@ -1145,21 +1148,34 @@
     d = d || data();
     var caught = d.entries.filter(isPass).length;
     var correct = d.maths.reduce(function (sum, m) { return sum + m.correct; }, 0);
-    var rank = Math.max(RANK_START[current].rank, Rules.rankFromBooks(RANK_START[current], caught));
+    var points = rankPointsOf(d, caught);
+    var peak = Number(state.settings.peaks[current]);
+    var rank = Math.max(RANK_START[current].rank, isFinite(peak) ? peak : 0, Rules.rankFromPoints(RANK_START[current], points));
     var readPct = Math.floor(caught / target() * 100);
     var mathsPct = kid().maths ? Math.floor(correct / mathsTarget() * 100) : null;
     // Both goals count: the lower one decides the prize ball.
     var pct = kid().maths ? Math.min(readPct, mathsPct) : readPct;
     var tier = 0;
     TIERS.forEach(function (t, i) { if (pct >= t.pct) tier = i + 1; });
-    return { caught: caught, correct: correct, rank: rank, tier: tier, badges: badgesEarned(current) };
+    return { caught: caught, correct: correct, rank: rank, points: points, tier: tier, badges: badgesEarned(current) };
   }
+  // Rank points of a child: +1 for each UK day with study that gives EXP (a passed book, times tables, practices), +3 for each book passed.
+  function rankPointsOf(d, caught) {
+    var times = d.entries.concat(d.maths, d.practice).filter(function (x) { return Growth.expOf(x) > 0; }).map(loggedAt);
+    return Rules.rankPoints(RANK_START[current], caught, Rules.studyDays(times, RANK_DAYS_FROM));
+  }
+  // Points still needed for the next rank (null at the top rank).
+  function pointsToNext(s) {
+    if (s.rank >= Rules.MAX_RANK) return null;
+    return Math.max(1, Rules.pointsToRank(RANK_START[current], s.points, s.rank + 1));
+  }
+  var RANK_RULE_TEXT = "📖 1 book passed = +" + Rules.BOOK_POINTS + " · 📅 1 day you study = +1 (a day with EXP)";
   function need(goal, pctNeeded) { return Math.ceil(goal * pctNeeded / 100); }
-  // "Next rank: Gym Challenger - 2 more books"
+  // "Next rank: Gym Challenger - 5 more rank points (book +3, study day +1)"
   function rankNextMessage(s) {
-    var left = Rules.booksToNextRank(RANK_START[current], s.caught);
+    var left = pointsToNext(s);
     if (left === null) return "⭐ Top rank! You are the CHAMPION!";
-    return "Next rank: " + RANKS[s.rank + 1] + " - " + left + " more book" + (left > 1 ? "s" : "");
+    return "Next rank: " + RANKS[s.rank + 1] + " - " + left + " more rank point" + (left > 1 ? "s" : "") + " (book +" + Rules.BOOK_POINTS + ", study day +1)";
   }
 
   // Before PACE_FROM every passed book and every big enough times tables game caught the next Pokémon;
@@ -1580,12 +1596,13 @@
   function renderStudyGoals(s) {
     var box = el("studyGoals");
     box.innerHTML = "";
-    var step = Rules.rankStep(RANK_START[current], s.caught);
-    var left = step.need - step.have;
-    // Filled by all the books passed so far, towards the book total of the next rank (5 / 9 books).
-    goalBar(box, "read", "📖 Books passed", step.need ? num(s.caught) + " / " + num(s.caught + left) + " books" : num(s.caught) + " books",
-      step.need ? "🎯 Pass " + left + " more book" + (left > 1 ? "s" : "") + " → Rank " + (s.rank + 2) + " " + RANKS[s.rank + 1] + "!" : "⭐ Top rank! You are the CHAMPION!",
-      step.need ? s.caught / (s.caught + left) * 100 : 100);
+    // need is at least what is left (when the rank came from the saved peak after a record was deleted, the bar counts the make-up points too).
+    var left = pointsToNext(s), need = left === null ? 0 : Math.max(Rules.pointsForRank(s.rank + 1), left);
+    // Rank points through the current rank (5 / 8), with the rule written out so the child can see how to rank up.
+    goalBar(box, "read", "⭐ Rank points", left === null ? "MAX" : num(Math.max(0, need - left)) + " / " + num(need),
+      left === null ? "⭐ Top rank! You are the CHAMPION!" : "🎯 " + left + " more point" + (left > 1 ? "s" : "") + " → Rank " + (s.rank + 2) + " " + RANKS[s.rank + 1] + "!",
+      left === null ? 100 : Math.max(0, need - left) / need * 100);
+    box.appendChild(make("small", "rank-rule", RANK_RULE_TEXT + " · 📖 Books passed: " + num(s.caught)));
     if (kid().maths) totalBar(box, "maths", "🎸 Times tables correct", s.correct, state.settings.mathsTargets[current]);
   }
   // One bar per practice: correct answers in all and the next target, in steps of its goal.
@@ -1931,11 +1948,9 @@
   // The highest rank the sheet knows for this child (its "peak"), or the rank shown if that is higher and not saved yet.
   function legendRank(kidId, s) { var p = Number(state.settings.peaks[kidId]); return Math.max(isFinite(p) ? p : 0, s.rank); }
   function legendOfRank(kidId, rank) { return (state.kids[kidId].legends || []).filter(function (l) { return l.rank === rank; })[0] || null; }
-  // Books still to pass to reach a rank, counting on from this child's start (the same steps as the rank bar).
+  // Rank points still needed to reach a rank (the same numbers as the rank bar).
   function booksToRank(s, rank) {
-    var start = RANK_START[current], need = start.books;
-    for (var r = start.rank + 1; r <= rank; r++) need += Rules.booksForRank(r);
-    return Math.max(0, need - s.caught);
+    return Math.max(1, Rules.pointsToRank(RANK_START[current], s.points, rank));
   }
   // Three legendary or mythical Pokémon the child has no family of (open regions first), never a prize one;
   // the same three on every phone.
@@ -1982,7 +1997,7 @@
     });
     if (next === null) { el("rankLegendMsg").textContent = ""; return; }
     var left = booksToRank(s, next);
-    el("rankLegendMsg").textContent = "🎯 Pass " + left + " more book" + (left > 1 ? "s" : "") + " → Rank " + (next + 1) + ": pick 1 🌟legendary!";
+    el("rankLegendMsg").textContent = "🎯 " + left + " more rank point" + (left > 1 ? "s" : "") + " → Rank " + (next + 1) + ": pick 1 🌟legendary!";
   }
   function openRankLegend(rank) {
     var list = el("pzList");
@@ -3307,11 +3322,16 @@
     if (id) openEvolve(id, "level");
     else celebrateNews();
   };
+  // "Rank up" and "Rank legendary unlocked" notes; a study day from any subject can raise the rank.
+  function rankUpNote(before, after) {
+    var msg = after.rank > before.rank ? " · ⭐ Rank up: " + RANKS[after.rank] + "!" : "";
+    if (RANK_LEGENDS.some(function (r) { return before.rank < r && after.rank >= r; })) msg += " · 🌟 Rank legendary unlocked! Choose it in My progress!";
+    return msg;
+  }
   function tierUpMessage(before, after) {
     var msg = after.tier > before.tier ? " · 🏆 " + TIERS[after.tier - 1].name + " unlocked!" +
       (!prizeOf(current, after.tier) && prizeChoices(current, after.tier).length ? " Choose your prize Pokémon in My progress!" : "") : "";
-    if (after.rank > before.rank) msg += " · ⭐ Rank up: " + RANKS[after.rank] + "!";
-    if (RANK_LEGENDS.some(function (r) { return before.rank < r && after.rank >= r; })) msg += " · 🌟 Rank legendary unlocked! Choose it in My progress!";
+    msg += rankUpNote(before, after);
     if (after.badges > before.badges) msg += " · 🏅 New gym badge! Choose a Pokémon in My progress!";
     return msg;
   }
@@ -3785,12 +3805,12 @@
     var item = { kid: current, type: practiceType, day: todayIndex(), site: cfg.name, correct: correct };
     item.id = recordId(item);
     var wins = lastTry && lastTry.id === item.id ? lastTry.wins : winsBall(item);
-    var badgesBefore = badgesEarned(current);
+    var badgesBefore = badgesEarned(current), rankBefore = summary();
     addWithReward(item, "practice", wins, el("practiceForm").querySelector("button[type=submit]"), function (ok, evo) {
       if (!ok) return;
       el("pCorrect").value = "";
       closeSheets();
-      var mid = cfg.name + ": " + correct + " " + cfg.unit + badgeUpNote(badgesBefore);
+      var mid = cfg.name + ": " + correct + " " + cfg.unit + rankUpNote(rankBefore, summary()) + badgeUpNote(badgesBefore);
       if (evo) celebrateEvolve(evo, "+" + correct + "!  " + mid);
       else if (wins) catchPokemon(item, "", "+" + correct + "! ", mid);
       else show(make("div", "ball huge empty"), cfg.icon + " +" + correct, mid + "  ·  " + ballText(item.kid));
