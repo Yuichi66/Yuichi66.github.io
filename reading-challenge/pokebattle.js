@@ -3,10 +3,7 @@
 // the browser. The battle is a script made from the seed and the scores: the lowest faints first, the winner
 // keeps some HP, so every phone shows the same battle and it always ends as the scores say. Needs battle.js.
 // Each Pokémon uses its real moves (pokemoves.js; dex = its form, species = its species).
-// PokeBattle.play({ fighters: [{ name, monName, level, type, dex, species, img, score, color, teraType }], seed, note, onEnd })
-// A fighter with a teraType different from its first type Terastallizes when sent out: it fights as its Tera type
-// for the whole battle (in the games Terastallization lasts the battle), uses moves of that type first, and those
-// moves hit harder — but who wins never changes, so every phone still shows the same battle.
+// PokeBattle.play({ fighters: [{ name, monName, level, type, dex, species, img, score, color }], seed, note, onEnd })
 var PokeBattle = (function () {
   "use strict";
   var K = BeyBattle.kit, clamp = K.clamp, ease = K.ease, pop = K.pop;
@@ -28,29 +25,21 @@ var PokeBattle = (function () {
   // big = the move for a critical hit or a knock-out (a Gigantamax form's G-Max move, else its strongest move).
   // A Pokémon with no attacking move uses Struggle, as in the games.
   function movesOf(f) {
-    // A Terastallized Pokémon fights as its Tera type: its fallback move is of that type.
-    var type = f.battleType || f.type;
     var P = typeof POKE_MOVES === "undefined" ? null : POKE_MOVES;
-    if (!P) { var m = moveOf(type); return { own: [[m[0], MOVES[type] ? type : "Normal", 2, 90]], big: [m[0], MOVES[type] ? type : "Normal", 2, 90] }; }
+    if (!P) { var m = moveOf(f.type); return { own: [[m[0], MOVES[f.type] ? f.type : "Normal", 2, 90]], big: [m[0], MOVES[f.type] ? f.type : "Normal", 2, 90] }; }
     var own = (P.by[f.dex] || P.by[f.species] || []).map(function (i) { return P.list[i]; });
     if (!own.length) own = [["Struggle", "Normal", 1, 50]];
     return { own: own, big: P.gmax[f.dex] !== undefined ? P.list[P.gmax[f.dex]] : own[0] };
   }
   // Which move each turn (own random numbers from the seed, so the same on every phone): the big move for a critical
   // hit or a knock-out, otherwise one of its moves, not the same one twice in a row.
-  function pickMoves(turns, sets, seed, fighters) {
+  function pickMoves(turns, sets, seed) {
     var mr = K.rng("poke-moves-" + String(seed || "battle")), last = {};
     return turns.map(function (tu) {
       var set = sets[tu.att], pick;
       if (tu.crit || tu.ko) pick = set.big;
       else {
         var c = set.own.filter(function (m) { return m !== last[tu.att]; });
-        // A Terastallized Pokémon uses moves of its Tera type first (if it has any).
-        var f = fighters && fighters[tu.att];
-        if (f && f.tera) {
-          var teraMoves = c.filter(function (m) { return m[1] === f.teraType; });
-          if (teraMoves.length) c = teraMoves;
-        }
         if (!c.length) c = set.own;
         pick = c[Math.floor(mr() * c.length)];
       }
@@ -100,12 +89,6 @@ var PokeBattle = (function () {
       // the stronger one hits harder, so prefer high scores as attackers
       att.sort(function (a, b) { return fighters[b].score - fighters[a].score; });
       var a = r() < 0.6 ? att[0] : att[Math.floor(r() * att.length)];
-      // A Terastallized Pokémon hits harder with moves of its Tera type. The HP floor still holds, so who
-      // wins and in which order Pokémon faint never changes; it only hits harder and crits more often.
-      if (fighters[a].tera && hp[target] - dmg > 0) {
-        var teraFloor = res.winners.indexOf(target) >= 0 ? 38 : 14;
-        dmg = Math.max(0, Math.min(Math.round(dmg * 1.25), hp[target] - teraFloor));
-      }
       hp[target] = Math.max(0, hp[target] - dmg);
       turns.push({ at: START + t * TURN, att: a, tgt: target, dmg: dmg, hpAfter: hp[target], ko: hp[target] === 0, crit: dmg >= 26 });
     }
@@ -156,18 +139,11 @@ var PokeBattle = (function () {
   function play(opts) {
     K.addStyle();
     var fighters = opts.fighters, n = fighters.length, res = BeyBattle.result(fighters.map(function (f) { return f.score; }));
-    // A fighter whose Tera Type differs from its first type Terastallizes when sent out: it fights as its
-    // Tera type for the whole battle (in the games Terastallization lasts the battle).
-    fighters.forEach(function (f) {
-      f.teraType = f.teraType || "";
-      f.tera = !!(f.teraType && f.teraType !== f.type);
-      f.battleType = f.tera ? f.teraType : f.type;
-    });
     var root = document.createElement("div");
     root.className = "bb"; root.id = "pokeBattle";
     root.setAttribute("data-phase", "intro");
     root.setAttribute("data-fighters", fighters.map(function (f) { return f.name + ":" + (f.monName || "-"); }).join(" "));
-    root.setAttribute("data-types", fighters.map(function (f) { return f.battleType; }).join(" "));
+    root.setAttribute("data-types", fighters.map(function (f) { return f.type; }).join(" "));
     var sets = fighters.map(movesOf);
     root.setAttribute("data-moves", fighters.map(function (f, i) {
       return f.name + ":" + sets[i].own.map(function (m) { return m[0]; }).join("/") + (sets[i].big !== sets[i].own[0] ? "+" + sets[i].big[0] : "");
@@ -200,7 +176,7 @@ var PokeBattle = (function () {
     function reset() {
       var r = K.rng("poke-" + String(opts.seed || "battle"));
       var sc = script(fighters, res, r);
-      var picks = pickMoves(sc.turns, sets, opts.seed, fighters);
+      var picks = pickMoves(sc.turns, sets, opts.seed);
       sc.turns.forEach(function (tu, k) { tu.mv = looksOf(picks[k]); });
       st = { t: 0, r: r, turns: sc.turns, winAt: sc.winAt, done: {}, hp: fighters.map(function () { return 100; }), shown: fighters.map(function () { return 100; }),
         fx: [], parts: [], shake: 0, flash: 0, msg: "", msgAt: 0, fainted: {}, won: false, sent: 0, confetti: [] };
@@ -224,9 +200,8 @@ var PokeBattle = (function () {
       // send out: one Pokémon every 0.55 s from 1.4 s
       while (s.sent < n && t >= 1.4 + s.sent * 0.55) {
         var f = fighters[s.sent];
-        say(f.name + " sends out " + (f.monName || "a Pokémon") + "!" + (f.tera ? " ✦ Terastallized into " + f.teraType + " type!" : ""));
+        say(f.name + " sends out " + (f.monName || "a Pokémon") + "!");
         sound.whoosh(); cry(sound, 260 + 90 * s.sent);
-        if (f.tera) burst(s.sent, ["Terastallize", MOVES[f.teraType] ? MOVES[f.teraType][1] : "#7b3fe4", "#ffffff", "rings"], 40);
         s.sent++;
       }
       if (t >= START - 0.6 && !s.music) { s.music = true; music.start(); root.setAttribute("data-phase", "battle"); }

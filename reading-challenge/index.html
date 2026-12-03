@@ -208,14 +208,6 @@
   .evo-choice .sprite { width: 56px; height: 56px; }
   .evo-choice .pair { display: flex; align-items: center; justify-content: center; }
   .evo-choice .arrow { font-size: 18px; color: var(--purple); }
-  /* ---------- Tera Shards ---------- */
-  .shard-types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
-  .shard-type { font-family: inherit; cursor: pointer; border: 3px solid #000; border-radius: 10px; color: #fff; padding: 8px 4px; font-weight: bold; font-size: 14px; box-shadow: 0 3px 0 #000; }
-  .shard-type:active { transform: translateY(2px); box-shadow: 0 1px 0 #000; }
-  .type-chip { display: inline-block; color: #fff; padding: 2px 10px; border-radius: 8px; font-size: 13px; font-weight: bold; margin: 1px 2px; }
-  .tera-choice { display: flex; align-items: center; gap: 10px; width: 100%; font-family: inherit; cursor: pointer; border: 3px solid #000; border-radius: 12px; background: #fff; padding: 8px 10px; font-size: 15px; font-weight: bold; text-align: left; box-shadow: 0 3px 0 #000; }
-  .tera-choice:active { transform: translateY(2px); box-shadow: 0 1px 0 #000; }
-  .shard-big { font-size: 90px; line-height: 1; }
   .evo-btn { display: block; margin-top: 4px; font-family: inherit; font-size: 13px; font-weight: bold; cursor: pointer; border: 2px solid #000; border-radius: 10px; padding: 3px 10px; color: #fff; background: linear-gradient(135deg, var(--purple), var(--blue)); animation: glow 1.2s ease-in-out infinite; }
   .evo-btn[disabled] { opacity: .6; cursor: wait; animation: none; }
   @keyframes glow { 50% { box-shadow: 0 0 10px 2px var(--yellow); } }
@@ -470,7 +462,6 @@
     <h2 id="boxTitle"></h2>
     <button class="btn blue small trade-btn" type="button" id="boxTrade"></button>
     <div class="stones" id="boxStones"></div>
-    <div class="stones" id="boxShards"></div>
     <div class="stones" id="boxRegion"></div>
     <div class="box" id="box"></div>
     <div class="sub-h" id="beyTitle"></div>
@@ -611,19 +602,13 @@
   </form>
 </div>
 
-<!-- Reward: catch a new Pokémon, trade, or take Tera Shards -->
+<!-- Reward: catch a new Pokémon or trade -->
 <div class="sheet" id="rewardSheet">
   <div class="sheet-card">
     <h3>🎉 You did it! Pick your reward</h3>
     <div class="reward-pick" id="rwPick">
       <button class="btn" type="button" id="rwCatch">🎯 Catch a NEW Pokémon</button>
       <button class="btn blue" type="button" id="rwTrade">🔁 TRADE with a friend</button>
-      <button class="btn purple" type="button" id="rwShards">💎 10 Tera Shards</button>
-    </div>
-    <div id="rwShardPick" class="hidden">
-      <p class="pz-note">Pick a type: you get <b>10 Tera Shards</b> of that type. 50 shards of one type change a Pokémon's Tera Type!</p>
-      <div class="shard-types" id="rwShardTypes"></div>
-      <div class="sheet-actions"><button class="btn ghost small" type="button" id="rwShardBack">⬅ Back</button></div>
     </div>
     <div class="sheet-actions"><button class="btn ghost small" type="button" id="rwCancel">Cancel</button></div>
   </div>
@@ -635,16 +620,6 @@
     <h3 id="evTitle"></h3>
     <div class="evo-list" id="evList"></div>
     <div class="sheet-actions"><button class="btn ghost small" type="button" id="evLater">Not now</button></div>
-  </div>
-</div>
-
-<!-- Change a Pokémon's Tera Type with 50 Tera Shards of that type -->
-<div class="sheet" id="teraSheet">
-  <div class="sheet-card">
-    <h3 id="teTitle"></h3>
-    <div class="pz-note" id="teNote"></div>
-    <div class="evo-list" id="teList"></div>
-    <div class="sheet-actions"><button class="btn ghost small" type="button" id="teLater">Not now</button></div>
   </div>
 </div>
 
@@ -745,7 +720,7 @@
 <script src="bey-data.js?v=2026-11-22-2"></script>
 <script src="battle.js?v=2026-11-22-2"></script>
 <script src="pokemoves.js?v=2026-11-22-2"></script>
-<script src="pokebattle.js?v=2026-12-02-1"></script>
+<script src="pokebattle.js?v=2026-11-22-2"></script>
 <script>
 (function () {
   "use strict";
@@ -755,9 +730,9 @@
   var REFRESH_MS = 60000;
   // Change on every release: a page left open with older code reloads itself,
   // so every phone works out the same Pokémon.
-  var APP_VERSION = "2026-12-02-1";
+  var APP_VERSION = "2026-11-30-1";
   // Sent with every change; the sheet refuses changes from older pages (MIN_CLIENT_GEN in Code.gs).
-  var CLIENT_GEN = 20;
+  var CLIENT_GEN = 19;
   var STORAGE_KEY = "htrc-2026-autumn-v3";
   var START = new Date(2026, 9, 24);   // Sat 24 Oct 2026
   // The half term was 16 days; old records keep their day number from START. New records use today's.
@@ -900,12 +875,6 @@
   // instead of one per win. Records before it keep the old rules, so nothing already caught changes.
   var PACE_FROM = 1793168487192;
   var BALL_POINTS = 1500;
-  // Tera Shards: a win reward (SHARDS_PER_REWARD shards of a type the child picks, a study reward, never
-  // won in battle); SHARDS_TO_CHANGE shards of one type change a Pokémon's Tera Type. The same as
-  // SHARDS_PER_REWARD, SHARDS_TO_CHANGE and TERA_TYPES in Code.gs.
-  var SHARDS_PER_REWARD = 10;
-  var SHARDS_TO_CHANGE = 50;
-  var TERA_TYPES = ["Normal", "Fire", "Water", "Electric", "Grass", "Ice", "Fighting", "Poison", "Ground", "Flying", "Psychic", "Bug", "Rock", "Ghost", "Dragon", "Dark", "Steel", "Fairy"];
   // Levels came in at 2026-10-28 05:30 UTC: a Pokémon caught from then on starts at Lv.5 (see isFreshCatch).
   var LEVELS_FROM = 1793165400000;
   // What each Pokémon above evolves into, stage by stage, then its Mega / Gigantamax / special forms.
@@ -1035,7 +1004,7 @@
       s.settings.mathsTargets[k.id] = k.mathsTarget;
       s.settings.practiceGoals[k.id] = goalsFrom(k.practiceGoals, k);
       s.settings.partnerIds[k.id] = "";
-      s.kids[k.id] = { entries: [], maths: [], practice: [], evolves: [], trades: [], prizes: [], gifts: [], events: [], awards: [], badges: [], legends: [], weeks: [], sleeps: [], wakes: [], bonuses: [], shards: [], teras: [] };
+      s.kids[k.id] = { entries: [], maths: [], practice: [], evolves: [], trades: [], prizes: [], gifts: [], events: [], awards: [], badges: [], legends: [], weeks: [], sleeps: [], wakes: [], bonuses: [] };
     });
     return s;
   }
@@ -1060,8 +1029,6 @@
           if (!base.kids[k.id].sleeps) base.kids[k.id].sleeps = [];
           if (!base.kids[k.id].wakes) base.kids[k.id].wakes = [];
           if (!base.kids[k.id].bonuses) base.kids[k.id].bonuses = [];
-          if (!base.kids[k.id].shards) base.kids[k.id].shards = [];
-          if (!base.kids[k.id].teras) base.kids[k.id].teras = [];
           if (parsed.settings.targets[k.id]) base.settings.targets[k.id] = parsed.settings.targets[k.id];
           if (parsed.settings.mathsTargets[k.id]) base.settings.mathsTargets[k.id] = parsed.settings.mathsTargets[k.id];
           if (parsed.settings.partnerIds && parsed.settings.partnerIds[k.id]) base.settings.partnerIds[k.id] = parsed.settings.partnerIds[k.id];
@@ -1235,13 +1202,12 @@
     return cfg.oldMin && loggedAt(p) < PRACTICE_RULE_FROM ? cfg.oldMin : cfg.min;
   }
   function practiceCatches(p) { return !!PRACTICES[p.type] && p.correct >= practiceMin(p); }
-  // A record that won a reward caught a Pokémon, or paid for an old-style evolution, a trade or Tera Shards
-  // (saved as an "evolve" / "trade" / "shard" entry whose source is that record).
+  // A record that won a reward caught a Pokémon, or paid for an old-style evolution or a trade
+  // (saved as an "evolve" / "trade" entry whose source is that record).
   function usedForReward() {
     var used = {};
     data().evolves.forEach(function (v) { if (v.source) used[v.source] = true; });
     data().trades.forEach(function (t) { if (t.source) used[t.source] = true; });
-    (data().shards || []).forEach(function (s) { if (s.source) used[s.source] = true; });
     return used;
   }
   function catchOrder() {
@@ -1343,8 +1309,7 @@
     var windows = [state.settings.event].concat(state.settings.eventPast || []);
     var points = list.reduce(function (sum, x) { return sum + Growth.expOf(x) * (Rules.inAnyEvent(loggedAt(x), windows) ? 2 : 1); }, 0);
     var used = list.filter(function (x) { return x.mon; }).length +
-      d.trades.filter(function (t) { return ids[t.source]; }).length +
-      (d.shards || []).filter(function (s) { return ids[s.source]; }).length;
+      d.trades.filter(function (t) { return ids[t.source]; }).length;
     return { points: points, meter: points % BALL_POINTS, left: Math.floor(points / BALL_POINTS) - used };
   }
   // A new record wins (catch or trade) when it gives points and a ball is ready with it.
@@ -2198,7 +2163,7 @@
       if (!m) return { name: k.name, monName: "", level: 0, type: "Normal", dex: 0, species: 0, img: "", score: score, color: color };
       return { name: k.name, monName: (m.c.shiny ? "✨" : "") + m.c.name, level: m.level, type: monEntry(Regions.speciesOf(m.c.dex) || m.c.dex)[1],
         dex: m.c.dex, species: Regions.speciesOf(m.c.dex) || m.c.dex,
-        img: artUrl(m.c.dex, m.c.shiny), img2: spriteUrl(m.c.dex, m.c.shiny), score: score, color: color, teraType: teraTypeOf(m) };
+        img: artUrl(m.c.dex, m.c.shiny), img2: spriteUrl(m.c.dex, m.c.shiny), score: score, color: color };
     });
   }
   function renderBattle() {
@@ -2646,7 +2611,7 @@
           mons[id] = { id: id, c: c, from: k.id, owner: k.id, at: loggedAt({ id: id }), moves: [], evos: [] };
         });
       });
-      events = events.concat(state.kids[k.id].trades, state.kids[k.id].evolves, state.kids[k.id].teras || []);
+      events = events.concat(state.kids[k.id].trades, state.kids[k.id].evolves);
     });
     events.sort(bySeq);
     events.forEach(function (x) {
@@ -2663,8 +2628,6 @@
       }
       var m = mons[x.target];
       if (!m || m.owner !== x.kid) return;
-      // A Tera Type change: the Pokémon keeps the new type (its Tera Type) until it changes again.
-      if (x.type === "tera") { m.teraType = x.teraType; return; }
       if (!isOldEvolve(x)) {
         // Level-up or Mega Stone: only from the form it was saved from (the sheet keeps them in order).
         if (m.c.dex !== x.from) return;
@@ -2762,23 +2725,6 @@
     if (start === undefined || peak === undefined) return 0;
     return Math.max(0, peak - start - stonesUsed(kidId));
   }
-  // Tera Shards of each type a child has: grants (10 each, from a win reward) minus spends (50 per
-  // Tera Type change). Floored at 0 per type, so deleting a record that paid for shards that were already
-  // spent never shows a negative count.
-  function shardCounts(kidId) {
-    var counts = {};
-    (state.kids[kidId].shards || []).forEach(function (s) { if (s.shardType) counts[s.shardType] = (counts[s.shardType] || 0) + (Number(s.count) || 0); });
-    (state.kids[kidId].teras || []).forEach(function (t) { if (t.teraType) counts[t.teraType] = (counts[t.teraType] || 0) - (Number(t.spent) || SHARDS_TO_CHANGE); });
-    Object.keys(counts).forEach(function (t) { if (counts[t] < 0) counts[t] = 0; });
-    return counts;
-  }
-  function shardRow(kidId, day, source, type) {
-    return { id: newId(), kid: kidId, type: "shard", day: day, source: source, shardType: type, count: SHARDS_PER_REWARD };
-  }
-  // A Pokémon's Tera Type: the last change made for it, or its first (primary) type.
-  function teraTypeOf(m) {
-    return m.teraType || monEntry(Regions.speciesOf(m.c.dex) || m.c.dex)[1];
-  }
   // A record a trade depends on is never deleted: one that paid for a trade, caught a traded Pokémon,
   // or paid for an evolution of a traded Pokémon (deleting it would change a Pokémon in another box).
   function inTrade(id) {
@@ -2855,21 +2801,6 @@
     tb.disabled = !retry && (!left || !canTrade(current));
     var stones = stonesLeft(current);
     el("boxStones").textContent = "💎 Mega Stones: " + stones + (stones ? " · Tap a Pokémon that can Mega Evolve" : " · Rank up to get one");
-    var shards = shardCounts(current);
-    var shardBox = el("boxShards");
-    shardBox.innerHTML = "";
-    var shardTypes = TERA_TYPES.filter(function (t) { return shards[t] > 0; });
-    if (shardTypes.length) {
-      shardBox.appendChild(make("span", "", "💎 Tera Shards: "));
-      shardTypes.forEach(function (t) {
-        var chip = make("span", "type-chip", t + " " + shards[t]);
-        chip.style.background = TYPE_COLOURS[t] || "#9c8f6b";
-        shardBox.appendChild(chip);
-      });
-      shardBox.appendChild(make("span", "", "· 50 of one type changes a Pokémon's Tera Type!"));
-    } else {
-      shardBox.textContent = "💎 Tera Shards: none yet · Fill your Poké Ball and pick Tera Shards!";
-    }
     el("boxRegion").textContent = regionText(current, w);
     renderBeys();
     if (openMonId && el("monSheet").className.indexOf("show") >= 0) fillMon(openMonId);
@@ -2920,10 +2851,6 @@
     var type = make("span", "md-type", c.mon[1]);
     type.style.background = c.mon[2];
     typeBox.appendChild(type);
-    var tera = teraTypeOf(m);
-    var teraChip = make("span", "md-type", "✦ Tera: " + tera);
-    teraChip.style.background = TYPE_COLOURS[tera] || "#9c8f6b";
-    typeBox.appendChild(teraChip);
     var pb = el("mdPartner");
     pb.innerHTML = "";
     if (m.asleep) pb.appendChild(make("div", "md-rest", "💤 Resting: " + m.asleep.reason + " · A grown-up can wake it up."));
@@ -2940,14 +2867,6 @@
       sb.type = "button";
       sb.onclick = function () { openEvolve(m.id, "stone"); };
       pb.appendChild(sb);
-    }
-    var teraCounts = shardCounts(current);
-    var teraOptions = TERA_TYPES.filter(function (t) { return t !== tera && teraCounts[t] >= SHARDS_TO_CHANGE; });
-    if (teraOptions.length && !m.asleep) {
-      var tb = make("button", "btn blue small", "💎 Change Tera Type (" + SHARDS_TO_CHANGE + " shards)");
-      tb.type = "button";
-      tb.onclick = function () { openTera(m.id, tera, teraOptions); };
-      pb.appendChild(tb);
     }
     var how = el("mdHow");
     how.innerHTML = "";
@@ -3105,8 +3024,6 @@
       commit({ action: "delete", id: item.id }, function () {
         state.kids[who][listName] = state.kids[who][listName].filter(function (x) { return x.id !== item.id; });
         state.kids[who].evolves = state.kids[who].evolves.filter(function (v) { return v.source !== item.id; });
-        state.kids[who].shards = (state.kids[who].shards || []).filter(function (s) { return s.source !== item.id; });
-        state.kids[who].teras = (state.kids[who].teras || []).filter(function (t) { return t.target !== item.id; });
       }, function () {});
     };
     return del;
@@ -3211,8 +3128,6 @@
       else if (e.type === "sleep") next.kids[e.kid].sleeps.push({ id: e.id, kid: e.kid, type: "sleep", day: e.day, target: e.site, reason: e.title || "", seq: seq });
       else if (e.type === "bonus") next.kids[e.kid].bonuses.push({ id: e.id, kid: e.kid, type: "bonus", day: e.day, title: e.title || "", bey: e.bey || 0, seq: seq });
       else if (e.type === "wake") next.kids[e.kid].wakes.push({ id: e.id, kid: e.kid, type: "wake", day: e.day, target: e.site, reason: e.title || "", seq: seq });
-      else if (e.type === "shard") next.kids[e.kid].shards.push({ id: e.id, kid: e.kid, type: "shard", day: e.day, source: e.source || "", shardType: e.shardType || "", count: e.count || 0, seq: seq });
-      else if (e.type === "tera") next.kids[e.kid].teras.push({ id: e.id, kid: e.kid, type: "tera", day: e.day, target: e.target || "", teraType: e.teraType || "", spent: e.spent || 0, seq: seq });
       else if (e.type === "gift") next.kids[e.kid].gifts.push({ id: e.id, kid: e.kid, type: e.type, day: e.day, title: e.title || "", mon: e.mon || 0, item: !e.mon && e.site && e.site !== "Gift" ? e.site : "", seq: seq });
       else next.kids[e.kid].entries.push(e);
     });
@@ -3359,10 +3274,10 @@
     el(id).className = "sheet show";
     window.scrollTo(0, 0);
   }
-  function closeSheets() { ["readSheet", "mathsSheet", "practiceSheet", "rewardSheet", "monSheet", "tradeSheet", "evoSheet", "teraSheet", "parentSheet", "prizeSheet", "awardSheet"].forEach(function (id) { el(id).className = "sheet"; }); }
+  function closeSheets() { ["readSheet", "mathsSheet", "practiceSheet", "rewardSheet", "monSheet", "tradeSheet", "evoSheet", "parentSheet", "prizeSheet", "awardSheet"].forEach(function (id) { el(id).className = "sheet"; }); }
   Array.prototype.forEach.call(document.querySelectorAll("[data-close]"), function (b) { b.onclick = closeSheets; });
   // A small ← at the top of every sheet does what its Cancel / Close button at the bottom does.
-  var SHEET_EXITS = { rewardSheet: "rwCancel", evoSheet: "evLater", teraSheet: "teLater", tradeSheet: "trCancel" };
+  var SHEET_EXITS = { rewardSheet: "rwCancel", evoSheet: "evLater", tradeSheet: "trCancel" };
   Array.prototype.forEach.call(document.querySelectorAll(".sheet"), function (sheet) {
     var exit = SHEET_EXITS[sheet.id] ? el(SHEET_EXITS[sheet.id]) : sheet.querySelector("[data-close]");
     var card = sheet.querySelector(".sheet-card");
@@ -3578,12 +3493,6 @@
     rewardKid = item.kid;
     rewardDone = function (choice) {
       if (!choice) { saveRecord(item, listName, null, button, done, null, wins); return; }
-      if (choice.shards) {
-        var sh = shardRow(item.kid, item.day, item.id, choice.shardType);
-        var shardInfo = { shard: { type: choice.shardType, count: SHARDS_PER_REWARD } };
-        saveRecord(item, listName, sh, button, function (ok) { done(ok, shardInfo); }, shardInfo, wins);
-        return;
-      }
       var tx = tradeRow(item.kid, item.day, item.id, choice);
       var info = tradeInfo(choice, item.kid);
       saveRecord(item, listName, tx, button, function (ok) { done(ok, info); }, info, wins);
@@ -3631,12 +3540,10 @@
     };
     button.disabled = true;
     var isTrade = !!ev && ev.type === "trade";
-    var isShard = !!ev && ev.type === "shard";
-    commit({ action: "add", entry: item, evolve: isTrade || isShard ? undefined : ev, trade: isTrade ? ev : undefined, shard: isShard ? ev : undefined }, function () {
+    commit({ action: "add", entry: item, evolve: isTrade ? undefined : ev, trade: isTrade ? ev : undefined }, function () {
       state.kids[who][listName] = state.kids[who][listName].concat([item]);
       if (ev) ev.seq = localSeq();
       if (isTrade) state.kids[who].trades = state.kids[who].trades.concat([ev]);
-      else if (isShard) state.kids[who].shards = (state.kids[who].shards || []).concat([ev]);
       else if (ev) state.kids[who].evolves = state.kids[who].evolves.concat([ev]);
     }, function (ok, refused) {
       button.disabled = false;
@@ -3651,38 +3558,16 @@
     return lastTry && lastTry.key === tryKey(item) ? lastTry.id : newId(seed);
   }
   function showReward() {
-    el("rwShardPick").className = "hidden";
-    el("rwPick").className = "reward-pick";
     el("rewardSheet").className = "sheet show";
     window.scrollTo(0, 0);
   }
   function finishReward(choice) {
     el("rewardSheet").className = "sheet";
-    el("rwShardPick").className = "hidden";
-    el("rwPick").className = "reward-pick";
     var cb = rewardDone;
     rewardDone = null;
     if (cb) cb(choice);
   }
   el("rwCatch").onclick = function () { finishReward(null); };
-  // Tera Shards instead of catching: pick one of the 18 types, get 10 shards of it.
-  el("rwShards").onclick = function () {
-    el("rwPick").className = "reward-pick hidden";
-    var list = el("rwShardTypes");
-    list.innerHTML = "";
-    TERA_TYPES.forEach(function (t) {
-      var b = make("button", "shard-type", t);
-      b.type = "button";
-      b.style.background = TYPE_COLOURS[t] || "#9c8f6b";
-      b.onclick = function () { finishReward({ shards: true, shardType: t }); };
-      list.appendChild(b);
-    });
-    el("rwShardPick").className = "";
-  };
-  el("rwShardBack").onclick = function () {
-    el("rwShardPick").className = "hidden";
-    el("rwPick").className = "reward-pick";
-  };
   var rewardKid = null;
   // Trade instead of catching: the reward screen comes back if the friend says no.
   el("rwTrade").onclick = function () {
@@ -3696,8 +3581,6 @@
   // Cancel: nothing is saved; the form stays open.
   el("rwCancel").onclick = function () {
     rewardDone = null;
-    el("rwShardPick").className = "hidden";
-    el("rwPick").className = "reward-pick";
     el("rewardSheet").className = "sheet";
   };
 
@@ -3787,11 +3670,6 @@
   // The old Pokémon glows white, then the evolved one pops out.
   function celebrateEvolve(evo, mid) {
     if (evo.trade) { celebrateTrade(evo.trade, mid); return; }
-    if (evo.shard) {
-      show(make("div", "shard-big", "💎"), "💎 You got " + evo.shard.count + " " + evo.shard.type + " Tera Shards!",
-        (mid ? mid + "  ·  " : "") + "50 shards of one type change a Pokémon's Tera Type! Look in your 🎒 Pokémon box!");
-      return;
-    }
     var from = evo.from, to = evo.to;
     var old = artwork(from[1], from[0], undefined, evo.shiny);
     old.className = "pop evolving";
@@ -3850,50 +3728,6 @@
       if (!ok) return;
       el("evoSheet").className = "sheet";
       celebrateEvolve(evo, kind === "stone" ? "💎 Mega Stone used!" : "Lv." + m.level);
-    });
-  }
-
-  // Change a Pokémon's Tera Type with 50 Tera Shards of the new type. The sheet checks the box, that the
-  // Pokémon is not resting, and that the child has 50 shards of that type (see addTera_ in Code.gs).
-  // A retry after "Not saved" sends the same row again, so the shards are never spent twice.
-  var teraTry = null;
-  function openTera(id, currentTera, options) {
-    var m = world().mons[id];
-    if (!m || m.owner !== current || m.asleep) return;
-    el("teTitle").textContent = "💎 Change " + m.c.name + "'s Tera Type?";
-    el("teNote").textContent = "Tera Type now: " + currentTera + " · each change uses " + SHARDS_TO_CHANGE + " shards of the new type";
-    var list = el("teList");
-    list.innerHTML = "";
-    var counts = shardCounts(current);
-    options.forEach(function (t) {
-      var b = make("button", "tera-choice");
-      b.type = "button";
-      var chip = make("span", "type-chip", t);
-      chip.style.background = TYPE_COLOURS[t] || "#9c8f6b";
-      b.appendChild(chip);
-      b.appendChild(make("span", "", SHARDS_TO_CHANGE + " shards · you have " + counts[t]));
-      b.onclick = function () { saveTera(m, t, b); };
-      list.appendChild(b);
-    });
-    closeSheets();
-    openSheet("teraSheet");
-  }
-  el("teLater").onclick = function () { el("teraSheet").className = "sheet"; };
-  function saveTera(m, type, button) {
-    var who = current;
-    if (shardCounts(who)[type] < SHARDS_TO_CHANGE || m.asleep) return;
-    var row = (teraTry && teraTry.target === m.id && teraTry.teraType === type) ? teraTry :
-      { id: newId(), kid: who, type: "tera", day: todayIndex(), target: m.id, teraType: type, spent: SHARDS_TO_CHANGE };
-    button.disabled = true;
-    commit({ action: "tera", tera: row }, function () {
-      if (state.kids[who].teras.some(function (t) { return t.id === row.id; })) return;
-      state.kids[who].teras = (state.kids[who].teras || []).concat([{ id: row.id, kid: who, type: "tera", day: row.day, target: row.target, teraType: row.teraType, spent: row.spent, seq: localSeq() }]);
-    }, function (ok, refused) {
-      button.disabled = false;
-      teraTry = !ok && !refused ? row : null;
-      if (!ok) return;
-      el("teraSheet").className = "sheet";
-      show(make("div", "shard-big", "✦"), "✦ " + m.c.name + " Terastallized into " + type + " type!", "Its Tera Type is now " + type + " · in a Pokémon Battle it uses " + type + " moves!");
     });
   }
 

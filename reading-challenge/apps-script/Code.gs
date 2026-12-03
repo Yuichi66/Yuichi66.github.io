@@ -40,8 +40,8 @@ var SHINY_COL = 13;
 var MAX_ID = 40;
 // Pages older than this may work out Pokémon differently, so their changes are refused.
 var MIN_CLIENT_GEN = 9;
-// Tells pages that this sheet code knows trades (2) and levels, level-up evolutions and Mega Stones (3), the Poké Ball meter (4), all 1,025 Pokémon and regions (5), shiny Pokémon (6), French (7), prize Pokémon (8), no end date, holiday events (9; the parent PIN was dropped on 14 Nov), prize balls from books again (10), school awards (11), gym badges (12), rank legends (13), great weeks (14), Seneca (15), resting Pokémon (17; 16 took them away for good and was never used), Beyblades (18), bonus Beyblades (19), Tera Shards (20).
-var SERVER_GEN = 20;
+// Tells pages that this sheet code knows trades (2) and levels, level-up evolutions and Mega Stones (3), the Poké Ball meter (4), all 1,025 Pokémon and regions (5), shiny Pokémon (6), French (7), prize Pokémon (8), no end date, holiday events (9; the parent PIN was dropped on 14 Nov), prize balls from books again (10), school awards (11), gym badges (12), rank legends (13), great weeks (14), Seneca (15), resting Pokémon (17; 16 took them away for good and was never used), Beyblades (18), bonus Beyblades (19).
+var SERVER_GEN = 19;
 // A gym badge or rank legend can give a Beyblade instead of a Pokémon: the row keeps "mon" empty and the Beyblade
 // id (1-MAX_BEY, see bey-data.js) in "total". Such rows are only sent to pages from this gen: an older page would
 // show the badge as a Pokémon with none.
@@ -52,14 +52,6 @@ var BEY_COL = 8;
 var BONUS_BEYS = { taiga: ["Sorry: the times tables bar showed 12,500, but there was no badge there"], yudai: ["Well done: a positive incident in Geography"] };
 var BONUS_GEN = 19;
 var MAX_BEY = 999;
-// Tera Shards (type "shard"): a win reward of 10 shards of one type, paid for by the record that won it.
-// Changing a Pokémon's Tera Type (type "tera") spends 50 shards of the new type. Only sent to pages from
-// SHARD_GEN: an older page would file the rows as books. The same as SHARDS_PER_REWARD, SHARDS_TO_CHANGE
-// and TERA_TYPES in index.html.
-var SHARD_GEN = 20;
-var SHARDS_PER_REWARD = 10;
-var SHARDS_TO_CHANGE = 50;
-var TERA_TYPES = ["Normal", "Fire", "Water", "Electric", "Grass", "Ice", "Fighting", "Poison", "Ground", "Flying", "Psychic", "Bug", "Rock", "Ghost", "Dragon", "Dark", "Steel", "Fairy"];
 // Resting Pokémon (types "sleep" and "wake") are only sent to pages from this gen: an older page would file them as books.
 var REST_GEN = 17;
 var REST_TYPES = ["sleep", "wake"];
@@ -109,10 +101,9 @@ function doPost(e) {
   try {
     var body = JSON.parse((e && e.postData && e.postData.contents) || "{}");
     if (!(Number(body.gen) >= MIN_CLIENT_GEN)) throw new Error("Old page: please reload");
-    if (body.action === "add") addWithReward_(body.entry, body.evolve, body.trade, body.shard);
+    if (body.action === "add") addWithReward_(body.entry, body.evolve, body.trade);
     else if (body.action === "trade") addTicketTrade_(body.trade);
     else if (body.action === "evolve") addGrowthEvolve_(body.evolve);
-    else if (body.action === "tera") addTera_(body.tera);
     else if (body.action === "peak") savePeak_(String(body.kid || ""), Number(body.rank));
     else if (body.action === "freeze") freezeMons_(body.mons);
     else if (body.action === "delete") deleteEntry_(String(body.id || ""));
@@ -141,7 +132,7 @@ function doPost(e) {
 function snapshot_(gen) {
   var rows = entriesSheet_().getDataRange().getValues().slice(1);
   var entries = rows.filter(function (r) {
-    return r[0] !== "" && r[2] !== "release" && (REST_TYPES.indexOf(r[2]) < 0 || gen >= REST_GEN) && (!isBeyRow_(r) || gen >= BEY_GEN) && (r[2] !== "bonus" || gen >= BONUS_GEN) && (r[2] !== "shard" && r[2] !== "tera" || gen >= SHARD_GEN);
+    return r[0] !== "" && r[2] !== "release" && (REST_TYPES.indexOf(r[2]) < 0 || gen >= REST_GEN) && (!isBeyRow_(r) || gen >= BEY_GEN) && (r[2] !== "bonus" || gen >= BONUS_GEN);
   }).map(function (r) {
     var base = { id: String(r[0]), kid: String(r[1]), type: String(r[2]), day: Number(r[3]), site: String(r[5]), mon: Number(r[MON_COL - 1]) || 0 };
     if (base.type === "maths" || PRACTICE_SITES.hasOwnProperty(base.type)) {
@@ -212,19 +203,6 @@ function snapshot_(gen) {
       base.with = String(r[7]);
       base.ticket = Number(r[8]) || 0;
     }
-    else if (base.type === "shard") {
-      // A Tera Shard reward: "title" = the record that paid for it, "site" = the type, "score" = how many.
-      base.source = String(r[4]);
-      base.shardType = String(r[5]);
-      base.count = Number(r[6]) || 0;
-    }
-    else if (base.type === "tera") {
-      // A Tera Type change: "title" = the new Tera Type, "site" = the Pokémon (record that caught it),
-      // "score" = shards spent.
-      base.teraType = String(r[4]);
-      base.target = String(r[5]);
-      base.spent = Number(r[6]) || 0;
-    }
     else {
       base.title = cellDay_(r[4], base.type);
       base.score = Number(r[6]);
@@ -240,9 +218,9 @@ function snapshot_(gen) {
   return { ok: true, gen: SERVER_GEN, entries: entries, settings: settings };
 }
 
-// Saves a record, and the trade or Tera Shard reward it paid for, all or nothing. Sending the same record twice
+// Saves a record, and the evolution or trade it paid for, all or nothing. Sending the same record twice
 // (a retry after a lost reply) does not make a copy.
-function addWithReward_(entry, evolve, trade, shard) {
+function addWithReward_(entry, evolve, trade) {
   if (!entry) throw new Error("Missing entry");
   var id = String(entry.id || "").slice(0, 40);
   if (!id) throw new Error("Missing id");
@@ -256,52 +234,8 @@ function addWithReward_(entry, evolve, trade, shard) {
     if (String(trade.source || "") !== id) throw new Error("Unknown reward for the trade");
     checkTrade_(trade);
   }
-  if (shard) {
-    if (shard.type !== "shard" || Number(shard.day) !== Number(entry.day) || !shard.id) throw new Error("Bad Tera Shards");
-    if (String(shard.kid) !== String(entry.kid)) throw new Error("Bad Tera Shards");
-    if (String(shard.source || "") !== id) throw new Error("Unknown reward for the Tera Shards");
-    if (TERA_TYPES.indexOf(String(shard.shardType)) < 0 || Number(shard.count) !== SHARDS_PER_REWARD) throw new Error("Bad Tera Shards");
-  }
   addEntry_(entry);
   if (trade) addEntry_(trade);
-  if (shard) addShardRow_(shard);
-}
-
-// A Tera Shard reward paid for by a record: "title" = the record, "site" = the type, "score" = how many.
-function addShardRow_(s) {
-  entriesSheet_().appendRow([String(s.id).slice(0, MAX_ID), String(s.kid), "shard", Number(s.day), String(s.source).slice(0, MAX_ID), String(s.shardType), SHARDS_PER_REWARD, "", "", new Date(), "", "", ""]);
-}
-
-// Changing a Pokémon's Tera Type for 50 shards of the new type. Same id twice = one row; the sheet checks
-// the box, that the Pokémon is not resting, and that the child has 50 shards of that type to spend.
-// "title" = the new Tera Type, "site" = the Pokémon (record that caught it), "score" = shards spent.
-function addTera_(x) {
-  if (!x || x.type !== "tera") throw new Error("Bad Tera Type");
-  var id = String(x.id || "").slice(0, MAX_ID);
-  var kid = String(x.kid || "");
-  var day = Number(x.day);
-  var target = String(x.target || "").slice(0, MAX_ID);
-  var type = String(x.teraType || "");
-  if (!id) throw new Error("Missing id");
-  if (rowOf_(id) > 0) return;
-  if (!KIDS.hasOwnProperty(kid)) throw new Error("Unknown kid");
-  if (!isInt_(day) || day < 0 || day > MAX_DAY) throw new Error("Bad day");
-  if (TERA_TYPES.indexOf(type) < 0) throw new Error("Bad Tera Type");
-  if (owners_()[target] !== kid) throw new Error(NOT_POSSIBLE);
-  if (sleeping_()[target]) throw new Error(RESTING);
-  var rows = entriesSheet_().getDataRange().getValues().slice(1);
-  if (shardCount_(kid, type, rows) < SHARDS_TO_CHANGE) throw new Error("Not possible: not enough " + type + " Tera Shards.");
-  entriesSheet_().appendRow([id, kid, "tera", day, type, target, SHARDS_TO_CHANGE, "", "", new Date(), "", "", ""]);
-}
-// Tera Shards of one type a child has: grants (10 each) minus spends (50 per change), never below 0.
-function shardCount_(kid, type, rows) {
-  var n = 0;
-  rows.forEach(function (r) {
-    if (String(r[1]) !== kid) return;
-    if (r[2] === "shard" && String(r[5]) === type) n += Number(r[6]) || 0;
-    if (r[2] === "tera" && String(r[4]) === type) n -= Number(r[6]) || 0;
-  });
-  return Math.max(0, n);
 }
 
 // The partner saved with a study record must be in that child's box now (empty = no experience).
@@ -497,8 +431,7 @@ function hasEntry_(id, kid) {
 function deleteEntry_(id) {
   if (!id) throw new Error("Missing id");
   var sheet = entriesSheet_();
-  // Also removes the evolution paid for by this record, the Tera Shards paid for by it,
-  // and a Tera Type change on the Pokémon it caught (the shards for that change come back).
+  // Also removes the evolution paid for by this record.
   var rows = sheet.getRange(1, 1, sheet.getLastRow(), 7).getValues();
   // A record a trade depends on stays: one that paid for a trade, caught a traded Pokémon, or paid for an
   // evolution of a traded Pokémon. Deleting it would change a Pokémon in another child's box.
@@ -522,8 +455,7 @@ function deleteEntry_(id) {
     throw new Error("Not possible: this record evolved a Pokémon that has grown since, so it cannot be deleted.");
   }
   for (var i = rows.length - 1; i >= 1; i--) {
-    if (String(rows[i][0]) === id || (rows[i][2] === "evolve" && String(rows[i][4]) === id) ||
-        (rows[i][2] === "shard" && String(rows[i][4]) === id) || (rows[i][2] === "tera" && String(rows[i][5]) === id)) sheet.deleteRow(i + 1);
+    if (String(rows[i][0]) === id || (rows[i][2] === "evolve" && String(rows[i][4]) === id)) sheet.deleteRow(i + 1);
   }
 }
 
