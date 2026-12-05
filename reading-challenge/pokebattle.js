@@ -34,6 +34,9 @@ var PokeBattle = (function () {
     if (!P) { var m = moveOf(type); return { own: [[m[0], MOVES[type] ? type : "Normal", 2, 90]], big: [m[0], MOVES[type] ? type : "Normal", 2, 90] }; }
     var own = (P.by[f.dex] || P.by[f.species] || []).map(function (i) { return P.list[i]; });
     if (!own.length) own = [["Struggle", "Normal", 1, 50]];
+    // A Terastallized Pokémon's big move is Tera Blast of its Tera type (in the games Tera Blast takes the
+    // Tera type when the Pokémon has Terastallized).
+    if (f.tera && f.teraType && P.gmax[f.dex] === undefined) return { own: own, big: ["Tera Blast", f.teraType, 2, 80] };
     return { own: own, big: P.gmax[f.dex] !== undefined ? P.list[P.gmax[f.dex]] : own[0] };
   }
   // Which move each turn (own random numbers from the seed, so the same on every phone): the big move for a critical
@@ -72,7 +75,7 @@ var PokeBattle = (function () {
   }
 
   // ---------- the script: who attacks whom, when, for how much ----------
-  var START = 5.2, TURN = 1.45, HIT = 0.7;
+  var START = 5.2, TURN = 1.45, HIT = 0.7, CUT = 1.25;
   function script(fighters, res, r) {
     var n = fighters.length, hp = fighters.map(function () { return 100; }), turns = [];
     var losers = [], koTurn = {};
@@ -283,8 +286,15 @@ var PokeBattle = (function () {
       var sc = script(fighters, res, r);
       var picks = pickMoves(sc.turns, sets, opts.seed, fighters);
       sc.turns.forEach(function (tu, k) { tu.mv = looksOf(picks[k]); });
+      // Birthday Battle: every critical hit and knock-out is a special move with a cut-in first (the attacker
+      // and the move's name across the screen), so the battle waits CUT seconds before it.
+      if (opts.birthday) {
+        var shift = 0;
+        sc.turns.forEach(function (tu) { if (tu.crit || tu.ko) { shift += CUT; tu.cut = true; } tu.at += shift; });
+        sc.winAt += shift;
+      }
       st = { t: 0, r: r, turns: sc.turns, winAt: sc.winAt, done: {}, hp: fighters.map(function () { return 100; }), shown: fighters.map(function () { return 100; }),
-        fx: [], parts: [], shake: 0, flash: 0, msg: "", msgAt: 0, fainted: {}, won: false, sent: 0, confetti: [] };
+        fx: [], parts: [], shake: 0, flash: 0, msg: "", msgAt: 0, fainted: {}, won: false, sent: 0, confetti: [], cutOn: {}, nextFirework: 0 };
       root.setAttribute("data-phase", "intro"); root.removeAttribute("data-out");
       end.className = "bb-end"; end.innerHTML = "";
       music.stop();
@@ -307,11 +317,16 @@ var PokeBattle = (function () {
         var f = fighters[s.sent];
         say(f.name + " sends out " + (f.monName || "a Pokémon") + "!" + (f.tera ? " ✦ Terastallized into " + f.teraType + " type!" : ""));
         sound.whoosh(); cry(sound, 260 + 90 * s.sent);
-        if (f.tera) burst(s.sent, ["Terastallize", MOVES[f.teraType] ? MOVES[f.teraType][1] : "#7b3fe4", "#ffffff", "rings"], 40);
+        if (f.tera) {
+          burst(s.sent, ["Terastallize", MOVES[f.teraType] ? MOVES[f.teraType][1] : "#7b3fe4", "#ffffff", "rings"], 60);
+          s.texts = (s.texts || []).concat([{ text: "✦ Terastallize!", at: t + 0.5, i: s.sent }]);
+          s.flash = Math.max(s.flash, 0.6);
+        }
         s.sent++;
       }
       if (t >= START - 0.6 && !s.music) { s.music = true; music.start(); root.setAttribute("data-phase", "battle"); }
       s.turns.forEach(function (tu, k) {
+        if (tu.cut && !s.cutOn[k] && t >= tu.at - CUT) { s.cutOn[k] = true; sound.whoosh(); cry(sound, 300 + 80 * tu.att); }
         if (s.done[k] === undefined && t >= tu.at) {
           s.done[k] = 0;
           var mv = tu.mv;
@@ -325,7 +340,8 @@ var PokeBattle = (function () {
           hitSound(sound, tu.crit || tu.ko);
           s.shake = Math.max(s.shake, tu.ko ? 0.05 : tu.crit ? 0.03 : 0.018);
           if (tu.mv[4] === "Electric" || tu.ko) s.flash = 1;
-          burst(tu.tgt, tu.mv, tu.crit || tu.ko ? 46 : 26);
+          burst(tu.tgt, tu.mv, tu.cut ? 90 : tu.crit || tu.ko ? 46 : 26);
+          if (tu.cut) { s.flash = 1; s.shake = Math.max(s.shake, 0.06); }
           if (tu.crit && !tu.ko) s.texts = (s.texts || []).concat([{ text: "Critical hit!", at: t, i: tu.tgt }]);
           if (tu.dmg === 0) say("It missed!");
         }
@@ -352,7 +368,21 @@ var PokeBattle = (function () {
         showEnd();
         for (var c = 0; c < 140; c++) s.confetti.push({ x: s.r(), y: -s.r() * 0.6, vx: (s.r() - 0.5) * 0.08, vy: 0.18 + s.r() * 0.25, rot: s.r() * 6, vr: (s.r() - 0.5) * 8, col: ["#ffcb05", "#e3350d", "#2a75bb", "#2fb36d", "#fff", "#7b3fe4"][c % 6] });
       }
+      // Birthday: fireworks over the field after the battle
+      if (opts.birthday && s.won && t - s.winAt < 9 && t >= (s.nextFirework || 0)) {
+        s.nextFirework = t + 0.35 + s.r() * 0.35;
+        firework(W * (0.12 + s.r() * 0.76), H * (0.1 + s.r() * 0.3));
+        sound.tone("sine", 900 + s.r() * 500, 0.25, 0.08, 0, 300);
+      }
       if (s.won) s.confetti.forEach(function (c2) { c2.x += c2.vx * dt; c2.y += c2.vy * dt; c2.rot += c2.vr * dt; if (c2.y > 1.1) { c2.y = -0.05; c2.x = s.r(); } });
+    }
+    function firework(x, y) {
+      var cols = ["#ffcb05", "#ff5fb4", "#7fe7ff", "#ffffff", "#9cff6b", "#ff7a1a", "#b49cff"], col = cols[Math.floor(st.r() * cols.length)], col2 = cols[Math.floor(st.r() * cols.length)];
+      var S = Math.min(W, H);
+      for (var k = 0; k < 46; k++) {
+        var a = k / 46 * 6.283, sp = S * (0.18 + st.r() * 0.14);
+        st.parts.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: S * 0.25, age: 0, life: 0.9 + st.r() * 0.5, size: S * 0.007, col: k % 2 ? col : col2, rot: 0, vr: 0 });
+      }
     }
     // particles at the target when a move hits (positions in screen units, made at hit time)
     function burst(i, mv, count) {
@@ -377,6 +407,20 @@ var PokeBattle = (function () {
       [[0.18, 0.12, 0.12], [0.3, 0.1, 0.09], [0.62, 0.2, 0.1], [0.72, 0.18, 0.08]].forEach(function (c) {
         g.beginPath(); g.ellipse(c[0] * W, c[1] * H, c[2] * W, c[2] * W * 0.42, 0, 0, 6.283); g.fill();
       });
+      if (opts.birthday) {
+        // bunting across the sky in the three children's colours and party colours
+        var flags = ["#e3350d", "#ffcb05", "#2a75bb", "#ff5fb4", "#2fb36d", "#b49cff"];
+        [[0.025, 0.2]].forEach(function (row, ri) {
+          var y0 = H * row[0], sag = H * 0.035, nF = 11;
+          g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = 2;
+          g.beginPath(); g.moveTo(0, y0); g.quadraticCurveTo(W / 2, y0 + sag * 2, W, y0); g.stroke();
+          for (var fl = 0; fl < nF; fl++) {
+            var u = (fl + 0.5) / nF, fx = u * W, fy = y0 + sag * 4 * u * (1 - u), fw = W / nF * 0.42;
+            g.fillStyle = flags[(fl + ri * 3) % flags.length];
+            g.beginPath(); g.moveTo(fx - fw, fy); g.lineTo(fx + fw, fy); g.lineTo(fx, fy + fw * 1.5); g.closePath(); g.fill();
+          }
+        });
+      }
       // grass stripes
       g.fillStyle = "rgba(255,255,255,.07)";
       for (var k = 0; k < 7; k++) { var y = H * (0.48 + k * 0.08); g.fillRect(0, y, W, H * 0.035); }
@@ -504,7 +548,7 @@ var PokeBattle = (function () {
     function drawMove(e) {
       var d = st.t - e.at, a = spot(e.tu.att), b = spot(e.tu.tgt), look = e.mv[3], c1 = e.mv[1], c2 = e.mv[2];
       if (d < 0.2 || d > HIT + 0.25) return;
-      var q = clamp((d - 0.2) / (HIT - 0.2), 0, 1), x = a.x + (b.x - a.x) * q, y = a.y + (b.y - a.y) * q, S = a.s;
+      var q = clamp((d - 0.2) / (HIT - 0.2), 0, 1), x = a.x + (b.x - a.x) * q, y = a.y + (b.y - a.y) * q, S = a.s * (e.tu.cut ? 1.7 : 1);
       g.save(); g.globalCompositeOperation = "lighter"; g.lineCap = "round"; g.lineJoin = "round";
       if (look === "beam") {
         var fade = d > HIT ? 1 - (d - HIT) / 0.25 : 1;
@@ -579,6 +623,76 @@ var PokeBattle = (function () {
       lines.slice(0, 2).forEach(function (L, j) { g.fillText(L, x + 18, y + bh / 2 + (j - (Math.min(lines.length, 2) - 1) / 2) * fs * 1.2); });
       g.restore();
     }
+    // ---------- Birthday Battle extras ----------
+    var BALLOONS = [[0.07, 0.25, "#e3350d"], [0.17, 0.31, "#ffcb05"], [0.83, 0.31, "#2a75bb"], [0.93, 0.25, "#ff5fb4"]];
+    function drawBalloons(t) {
+      BALLOONS.forEach(function (b, k) {
+        var r0 = Math.min(W, H) * 0.045, x = b[0] * W + Math.sin(t * 0.9 + k) * r0 * 0.4, y = H * b[1] + Math.sin(t * 1.3 + k * 2) * r0 * 0.5;
+        g.save();
+        g.strokeStyle = "rgba(255,255,255,.8)"; g.lineWidth = 1.5;
+        g.beginPath(); g.moveTo(x, y + r0 * 1.2); g.quadraticCurveTo(x + r0 * 0.4, y + r0 * 2.2, x, y + r0 * 3.2); g.stroke();
+        var gr = g.createRadialGradient(x - r0 * 0.35, y - r0 * 0.4, r0 * 0.1, x, y, r0 * 1.25);
+        gr.addColorStop(0, "#fff"); gr.addColorStop(0.25, b[2]); gr.addColorStop(1, b[2]);
+        g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r0, r0 * 1.2, 0, 0, 6.283); g.fill();
+        g.fillStyle = b[2]; g.beginPath(); g.moveTo(x - r0 * 0.15, y + r0 * 1.3); g.lineTo(x + r0 * 0.15, y + r0 * 1.3); g.lineTo(x, y + r0 * 1.15); g.fill();
+        g.restore();
+      });
+    }
+    function drawBanner(t) {
+      var text = "🎂 HAPPY BIRTHDAY " + opts.birthday.names.join(" & ") + "! 🎂", S = Math.min(W, H);
+      var size = fit(text, S * 0.052, W * 0.72), y = H * 0.095, wob = Math.sin(t * 2) * 0.03;
+      g.save(); g.translate(W / 2, y); g.rotate(wob * 0.3);
+      g.font = "900 " + size + "px " + font;
+      var tw = g.measureText(text).width + size * 1.4, th = size * 1.7;
+      var gr = g.createLinearGradient(-tw / 2, 0, tw / 2, 0);
+      gr.addColorStop(0, "#ff5fb4"); gr.addColorStop(0.5, "#ff8ad8"); gr.addColorStop(1, "#ff5fb4");
+      g.fillStyle = gr; g.strokeStyle = "#1b2a4a"; g.lineWidth = 3;
+      round(-tw / 2, -th / 2, tw, th, th / 2); g.fill(); g.stroke();
+      g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#fff"; g.lineWidth = size * 0.14; g.lineJoin = "round";
+      g.strokeText(text, 0, size * 0.05); g.fillText(text, 0, size * 0.05);
+      g.restore();
+    }
+    // The special-move cut-in: a slanted band across the screen with speed lines, the attacker sliding in
+    // and the move's name, before the move is used.
+    function drawCutIn(t) {
+      var tu = null;
+      st.turns.forEach(function (x) { if (x.cut && t >= x.at - CUT && t < x.at) tu = x; });
+      if (!tu) return;
+      var k = (t - (tu.at - CUT)) / CUT, f = fighters[tu.att], mv = tu.mv, S = Math.min(W, H);
+      var open = clamp(k / 0.15, 0, 1), close = clamp((1 - k) / 0.12, 0, 1), vis = Math.min(open, close);
+      var cy = H * 0.44, bh = S * 0.42 * vis;
+      g.save();
+      g.fillStyle = "rgba(5,10,30," + 0.45 * vis + ")"; g.fillRect(0, 0, W, H);
+      g.translate(W / 2, cy); g.rotate(-0.12);
+      var band = g.createLinearGradient(0, -bh / 2, 0, bh / 2);
+      band.addColorStop(0, mv[1]); band.addColorStop(0.5, "#0b1224"); band.addColorStop(1, mv[1]);
+      g.fillStyle = band; g.fillRect(-W, -bh / 2, W * 2, bh);
+      g.strokeStyle = "#fff"; g.lineWidth = 3; g.beginPath(); g.moveTo(-W, -bh / 2); g.lineTo(W, -bh / 2); g.moveTo(-W, bh / 2); g.lineTo(W, bh / 2); g.stroke();
+      // speed lines
+      g.save(); g.beginPath(); g.rect(-W, -bh / 2, W * 2, bh); g.clip();
+      for (var l = 0; l < 26; l++) {
+        var ly = ((l * 37) % 100 / 100 - 0.5) * bh, lx = ((t * 3.2 + l * 0.137) % 1) * W * 2.4 - W * 1.2, len = W * (0.18 + (l % 5) * 0.06);
+        g.strokeStyle = l % 3 ? "rgba(255,255,255,.55)" : mv[2]; g.lineWidth = 1 + (l % 4);
+        g.beginPath(); g.moveTo(lx, ly); g.lineTo(lx - len, ly); g.stroke();
+      }
+      // the attacker, big, sliding in from the left and out to the right
+      var pic = teraCoat(tu.att) ? shine(tu.att, teraCoat(tu.att), t) : pics[tu.att];
+      var slide = k < 0.22 ? ease(k / 0.22) : k > 0.86 ? 1 + ease((k - 0.86) / 0.14) : 1;
+      var px = -W * 0.9 + slide * W * 0.62, ps = bh * 1.25;
+      if (ready(pic) || (pic && pic.getContext)) { g.shadowColor = mv[1]; g.shadowBlur = S * 0.06; g.drawImage(pic, px - ps / 2, -ps * 0.55, ps, ps); g.shadowBlur = 0; }
+      g.restore();
+      // the move's name and who uses it
+      var nk = clamp((k - 0.18) / 0.2, 0, 1), name = mv[0].toUpperCase() + "!", nx = W * 0.5 + (1 - ease(nk)) * W;
+      var size = fit(name, S * 0.12, W * 0.62);
+      g.save(); g.translate(nx - W / 2, 0); g.globalAlpha = vis;
+      g.font = "900 " + size + "px " + font; g.textAlign = "right"; g.textBaseline = "middle"; g.lineJoin = "round";
+      g.lineWidth = size * 0.18; g.strokeStyle = "#0b1224"; g.strokeText(name, W * 0.39, size * 0.1);
+      g.shadowColor = mv[1]; g.shadowBlur = size * 0.5; g.fillStyle = mv[2]; g.fillText(name, W * 0.39, size * 0.1);
+      var who = f.name + "'s " + (f.monName || "Pokémon"), ws = Math.min(size * 0.38, fit(who, S * 0.05, W * 0.6));
+      g.font = "900 " + ws + "px " + font; g.shadowBlur = 0; g.lineWidth = ws * 0.2; g.strokeText(who, W * 0.39, -size * 0.75); g.fillStyle = "#fff"; g.fillText(who, W * 0.39, -size * 0.75);
+      g.restore();
+      g.restore();
+    }
     function draw() {
       var s = st, t = s.t;
       g.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -591,6 +705,7 @@ var PokeBattle = (function () {
       var sh = s.shake * Math.min(W, H);
       g.translate((Math.random() - 0.5) * sh * 2, (Math.random() - 0.5) * sh * 2);
       g.drawImage(bgCache, 0, 0, W, H);
+      if (opts.birthday) drawBalloons(t);
       // back first, then the front two
       [1, 0, 2].slice(0, n).forEach(function (i) { if (i < n) drawMon(i); });
       s.fx.forEach(drawMove);
@@ -618,20 +733,27 @@ var PokeBattle = (function () {
         var a1 = clamp((1.6 - t) / 0.3, 0, 1), S = Math.min(W, H);
         g.save(); g.globalAlpha = a1;
         g.fillStyle = "rgba(10,20,50," + 0.55 * a1 + ")"; g.fillRect(0, 0, W, H);
-        bigText("POKÉMON", H * 0.36, fit("POKÉMON", S * 0.17, W * 0.9), "#ffcb05", pop(t / 0.45));
-        bigText("BATTLE!", H * 0.36 + S * 0.17, fit("BATTLE!", S * 0.17, W * 0.9), "#ffffff", pop((t - 0.2) / 0.45));
+        var t1 = opts.birthday ? "🎂 BIRTHDAY" : "POKÉMON", t2 = opts.birthday ? "BATTLE!" : "BATTLE!";
+        bigText(t1, H * 0.36, fit(t1, S * 0.17, W * 0.9), opts.birthday ? "#ff8ad8" : "#ffcb05", pop(t / 0.45));
+        bigText(t2, H * 0.36 + S * 0.17, fit(t2, S * 0.17, W * 0.9), "#ffffff", pop((t - 0.2) / 0.45));
         g.restore();
       }
       if (t >= START - 0.6 && t < START + 0.5) {
         var a2 = clamp((START + 0.5 - t) / 0.3, 0, 1);
         g.save(); g.globalAlpha = a2; bigText("FIGHT!", H * 0.25, fit("FIGHT!", Math.min(W, H) * 0.2, W * 0.9), "#ff5a36", pop((t - START + 0.6) / 0.35)); g.restore();
       }
+      if (opts.birthday && t >= 1.6 && !(s.won && t > s.winAt + 0.2)) drawBanner(t);
+      if (opts.birthday) drawCutIn(t);
       if (s.won) {
         var names = res.winners.map(function (j) { return fighters[j].name; });
         var line = names.length === n ? "ALL WIN!" : names.join(" & ") + (names.length > 1 ? " WIN!" : " WINS!");
         var S2 = Math.min(W, H);
         bigText("🏆", H * 0.12, S2 * 0.14, "#ffcb05", pop((t - s.winAt) / 0.4));
         bigText(line, H * 0.12 + S2 * 0.16, fit(line, S2 * 0.12, W * 0.92), "#ffcb05", pop((t - s.winAt - 0.1) / 0.4));
+        if (opts.birthday) {
+          var hb = "🎂 HAPPY BIRTHDAY " + opts.birthday.names.join(" & ") + "!";
+          bigText(hb, H * 0.6, fit(hb, S2 * 0.075, W * 0.94), "#ff8ad8", pop((t - s.winAt - 0.5) / 0.5));
+        }
         s.confetti.forEach(function (c2) { g.save(); g.translate(c2.x * W, c2.y * H); g.rotate(c2.rot); g.fillStyle = c2.col; g.fillRect(-5, -3, 10, 6); g.restore(); });
       }
       drawMessage();
