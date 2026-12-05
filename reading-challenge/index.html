@@ -755,7 +755,7 @@
   var REFRESH_MS = 60000;
   // Change on every release: a page left open with older code reloads itself,
   // so every phone works out the same Pokémon.
-  var APP_VERSION = "2026-12-02-1";
+  var APP_VERSION = "2026-12-05-1";
   // Sent with every change; the sheet refuses changes from older pages (MIN_CLIENT_GEN in Code.gs).
   var CLIENT_GEN = 20;
   var STORAGE_KEY = "htrc-2026-autumn-v3";
@@ -3758,28 +3758,38 @@
   var NEWS = { id: "za-megas", title: "🆕 NEW Mega Evolutions!",
     text: "Mega Evolutions from Pokémon Legends: Z-A are here! Rank up to get a 💎 Mega Stone, then tap a Pokémon that can Mega Evolve.",
     mons: [[10281, "Mega Dragonite"], [10294, "Mega Greninja"], [10309, "Mega Garchomp Z"], [10310, "Mega Lucario Z"], [10304, "Mega Raichu X"], [10280, "Mega Starmie"]] };
-  var NEWS_SEEN_KEY = "htrc-news-seen", showingNews = "";
+  // Happy Birthday on 5 Dec 2026 (day 42): Taiga and Leo get 50 Tera Shards each as a birthday present.
+  // Shown instead of NEWS on that day only; the partners are pictured.
+  var BIRTHDAY_NEWS = { id: "birthday-2026-12-05", title: "🎂 Happy Birthday Taiga & Leo!",
+    text: "Happy Birthday! You got a birthday present: 💎 50 Tera Shards! Taiga: 50 Dragon shards. Leo: 50 Fire shards. Tap a Pokémon in your 🎒 box and change its Tera Type!",
+    mons: [[982, "Dudunsparce"], [10284, "Mega Skarmory"]] };
+  var NEWS_SEEN_KEY = "htrc-news-seen", showingNews = "", showingNewsId = "";
+  // The birthday news shows on 5 Dec 2026 only; any other day shows the usual news.
+  function activeNews() { return todayIndex() === 42 ? BIRTHDAY_NEWS : NEWS; }
   var newsSeen = (function () {
     try { return JSON.parse(window.localStorage.getItem(NEWS_SEEN_KEY) || "{}") || {}; }
     catch (e) { return {}; }
   })();
   function celebrateNews() {
-    if (newsSeen[current + ":" + NEWS.id] || growthNote || document.querySelector(".sheet.show, .overlay.show, .bb")) return;
+    var N = activeNews();
+    if (newsSeen[current + ":" + N.id] || growthNote || document.querySelector(".sheet.show, .overlay.show, .bb")) return;
     var grid = make("div", "news-grid");
-    NEWS.mons.forEach(function (m) {
+    N.mons.forEach(function (m) {
       var f = make("figure", "");
       f.appendChild(artwork(m[0], m[1], "news-mon"));
       f.appendChild(make("figcaption", "", m[1]));
       grid.appendChild(f);
     });
-    show(grid, NEWS.title, NEWS.text);
+    show(grid, N.title, N.text);
     showingNews = current;
+    showingNewsId = N.id;
   }
   // Seen only once OK is pressed on it (another message can replace it before that).
   function newsClosed() {
     if (!showingNews) return;
-    newsSeen[showingNews + ":" + NEWS.id] = true;
+    newsSeen[showingNews + ":" + showingNewsId] = true;
     showingNews = "";
+    showingNewsId = "";
     try { window.localStorage.setItem(NEWS_SEEN_KEY, JSON.stringify(newsSeen)); }
     catch (e) { /* storage unavailable: shown once while the page is open */ }
   }
