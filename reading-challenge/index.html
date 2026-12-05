@@ -216,6 +216,73 @@
   .tera-choice { display: flex; align-items: center; gap: 10px; width: 100%; font-family: inherit; cursor: pointer; border: 3px solid #000; border-radius: 12px; background: #fff; padding: 8px 10px; font-size: 15px; font-weight: bold; text-align: left; box-shadow: 0 3px 0 #000; }
   .tera-choice:active { transform: translateY(2px); box-shadow: 0 1px 0 #000; }
   .shard-big { font-size: 90px; line-height: 1; }
+  /* A Pokémon whose Tera Type was changed looks Terastallized: a crystal coat (facets + rainbow sheen in the
+     shape of the picture itself) and the official Tera Jewel gem of its Tera Type on its head. */
+  .tera-look { position: relative; display: block; width: fit-content; margin: 0 auto; isolation: isolate; }
+  .tera-look.fill { width: 100%; }
+  .tera-look > img:first-child { position: relative; filter: drop-shadow(0 0 6px var(--tera, #7be)) drop-shadow(0 0 2px #fff) drop-shadow(0 3px 3px rgba(0,0,0,.3)); animation: teraAura 2.4s ease-in-out infinite; }
+  @keyframes teraAura { 50% { filter: drop-shadow(0 0 12px var(--tera, #7be)) drop-shadow(0 0 3px #fff) drop-shadow(0 3px 3px rgba(0,0,0,.3)); } }
+  /* the crystal coat: facets, a rainbow that drifts, the type's colour, and a shine that sweeps across */
+  .tera-crystal { position: absolute; inset: 0; pointer-events: none; opacity: .72;
+    background: url("items/tera/facets.svg") center / 100% 100%,
+      linear-gradient(120deg, rgba(255,140,230,.26), rgba(130,220,255,.26) 20%, rgba(255,245,150,.22) 40%, rgba(150,255,200,.26) 60%, rgba(190,150,255,.26) 80%, rgba(255,140,230,.26)) 0 0 / 300% 300%,
+      linear-gradient(color-mix(in srgb, var(--tera, #7be) 22%, transparent), color-mix(in srgb, var(--tera, #7be) 22%, transparent));
+    -webkit-mask: var(--tera-mask) center / contain no-repeat; mask: var(--tera-mask) center / contain no-repeat;
+    animation: teraIris 7s ease-in-out infinite alternate; }
+  @keyframes teraIris { from { background-position: center, 0% 0%, 0 0; } to { background-position: center, 100% 100%, 0 0; } }
+  .tera-crystal::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 38%, rgba(255,255,255,.95) 48%, rgba(255,255,255,.2) 52%, transparent 60%) 0 0 / 320% 100% no-repeat; mix-blend-mode: screen; animation: teraSheen 3.2s ease-in-out infinite; }
+  @keyframes teraSheen { 0% { background-position: 130% 0; } 55%, 100% { background-position: -30% 0; } }
+  /* the official Tera Jewel gem on its head, bobbing, with a glint */
+  .tera-gem { position: absolute; left: var(--gem-x, 50%); top: var(--gem-y, -6%); width: 30%; max-width: 64px; height: auto; transform: translateX(-50%); pointer-events: none; z-index: 2; filter: drop-shadow(0 0 7px var(--tera, #7be)) drop-shadow(0 0 2px #fff) drop-shadow(0 2px 2px rgba(0,0,0,.45)); animation: teraGem 2.2s ease-in-out infinite; }
+  @keyframes teraGem { 0%, 100% { transform: translateX(-50%) translateY(0) rotate(-4deg); } 50% { transform: translateX(-50%) translateY(-7%) rotate(4deg); } }
+  .tera-glint { position: absolute; left: var(--gem-x, 50%); top: var(--gem-y, -6%); width: 14%; max-width: 30px; aspect-ratio: 1; margin-left: 4%; pointer-events: none; z-index: 3; animation: teraGlint 2.2s ease-in-out infinite; }
+  /* twinkling four-point stars around it */
+  .tera-spark, .tera-glint { background: #fff; clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); }
+  .tera-spark { position: absolute; width: 11%; max-width: 26px; aspect-ratio: 1; pointer-events: none; z-index: 3; opacity: 0; animation: teraTwinkle 2.4s ease-in-out infinite; }
+  @keyframes teraTwinkle { 0%, 100% { opacity: 0; transform: scale(.2) rotate(0); } 45% { opacity: 1; transform: scale(1) rotate(45deg); } 70% { opacity: 0; transform: scale(.3) rotate(90deg); } }
+  @keyframes teraGlint { 0%, 60%, 100% { opacity: 0; transform: scale(.2) rotate(0); } 75% { opacity: 1; transform: scale(1.2) rotate(60deg); } }
+  .box-mon .tera-gem { width: 34%; }
+  .box-mon .tera-spark { width: 13%; }
+  .mon-card .tera-look { animation: pop .5s ease-out; }
+  .mon-card .tera-look > .md-art { animation: teraAura 2.4s ease-in-out infinite; }
+  .overlay .tera-look { animation: pop .6s ease-out, hop 1.4s ease-in-out 2.4s infinite; }
+  .overlay .tera-look > .pop { animation: teraAura 2.4s ease-in-out infinite; }
+  .overlay .tera-gem { max-width: 84px; }
+  .partner-row .tera-look { margin: 0; }
+  .partner-row .tera-crystal { image-rendering: pixelated; }
+  .partner-row .tera-spark { width: 16%; }
+  /* Terastallizing (the popup after a change): the type's light gathers, crystal shards fly in, a flash,
+     the crystal coat appears, the gem drops onto its head, and light rays turn behind it. */
+  .tera-rays, .tera-flash, .tera-shard { position: absolute; pointer-events: none; }
+  .tera-rays { inset: -45%; z-index: -1; border-radius: 50%; opacity: 0;
+    background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--tera, #7be) 70%, #fff) 0 6deg, transparent 6deg 18deg, rgba(255,255,255,.75) 18deg 21deg, transparent 21deg 30deg);
+    -webkit-mask: radial-gradient(circle, #000 18%, transparent 68%); mask: radial-gradient(circle, #000 18%, transparent 68%);
+    animation: teraRaysIn .6s ease-out 1.5s forwards, teraSpin 14s linear 1.5s infinite; }
+  @keyframes teraRaysIn { to { opacity: .85; } }
+  @keyframes teraSpin { to { transform: rotate(360deg); } }
+  .tera-flash { inset: -60%; z-index: 4; border-radius: 50%; opacity: 0; background: radial-gradient(circle, #fff 0 22%, color-mix(in srgb, var(--tera, #7be) 60%, #fff) 38%, transparent 66%); animation: teraFlash 1.1s ease-out 1.05s forwards; }
+  @keyframes teraFlash { 0% { opacity: 0; transform: scale(.3); } 25% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.5); } }
+  .tera-shard { left: 50%; top: 50%; width: 15%; aspect-ratio: .55; z-index: 3; opacity: 0;
+    background: linear-gradient(160deg, #fff 0 18%, color-mix(in srgb, var(--tera, #7be) 55%, #fff) 45%, rgba(255,255,255,.55));
+    clip-path: polygon(50% 0, 100% 62%, 50% 100%, 0 62%);
+    filter: drop-shadow(0 0 4px var(--tera, #7be));
+    animation: teraShard .95s cubic-bezier(.5, 0, .9, .4) forwards; animation-delay: var(--delay, .25s); }
+  @keyframes teraShard {
+    0% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--a)) translateY(calc(-1 * var(--d))) rotate(0) scale(1.3); }
+    15% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--a)) translateY(-4%) rotate(220deg) scale(.4); } }
+  .tera-intro > img:first-child { animation: teraCharge 1.15s ease-in forwards, teraAura 2.4s ease-in-out 1.6s infinite !important; }
+  @keyframes teraCharge { 0% { filter: drop-shadow(0 0 0 var(--tera, #7be)) brightness(1); } 80% { filter: drop-shadow(0 0 22px var(--tera, #7be)) drop-shadow(0 0 8px #fff) brightness(1.5); transform: translateX(0); } 85% { transform: translateX(-2%); } 90% { transform: translateX(2%); } 100% { filter: drop-shadow(0 0 6px var(--tera, #7be)) brightness(1.15); transform: translateX(0); } }
+  .tera-intro .tera-crystal { opacity: 0; animation: teraCoatIn .7s ease-out 1.15s forwards, teraIris 7s ease-in-out 1.85s infinite alternate; }
+  @keyframes teraCoatIn { 0% { opacity: 0; filter: brightness(3); } 100% { opacity: .72; filter: brightness(1); } }
+  .tera-intro .tera-gem { opacity: 0; animation: teraGemDrop .8s cubic-bezier(.3, 1.5, .5, 1) 1.55s forwards, teraGem 2.2s ease-in-out 2.4s infinite; }
+  @keyframes teraGemDrop { 0% { opacity: 0; transform: translateX(-50%) translateY(-320%) scale(1.8) rotate(-200deg); } 60% { opacity: 1; } 100% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1) rotate(-4deg); } }
+  .tera-intro .tera-spark { animation-delay: calc(2s + var(--sd, 0s)); }
+  @media (prefers-reduced-motion: reduce) {
+    .tera-look *, .tera-look, .tera-look::after, .tera-crystal::after { animation: none !important; }
+    .tera-intro .tera-crystal, .tera-intro .tera-gem { opacity: 1; }
+    .tera-flash, .tera-shard { display: none; }
+  }
   .evo-btn { display: block; margin-top: 4px; font-family: inherit; font-size: 13px; font-weight: bold; cursor: pointer; border: 2px solid #000; border-radius: 10px; padding: 3px 10px; color: #fff; background: linear-gradient(135deg, var(--purple), var(--blue)); animation: glow 1.2s ease-in-out infinite; }
   .evo-btn[disabled] { opacity: .6; cursor: wait; animation: none; }
   @keyframes glow { 50% { box-shadow: 0 0 10px 2px var(--yellow); } }
@@ -444,7 +511,7 @@
   <section class="panel">
     <h2>🏆 My progress</h2>
     <div class="partner-row">
-      <img class="sprite" id="partner" alt="">
+      <span id="partnerWrap"><img class="sprite" id="partner" alt=""></span>
       <div><b id="trainerName"></b><span class="rank" id="rank"></span></div>
     </div>
     <div class="grow" id="grow"></div>
@@ -745,7 +812,7 @@
 <script src="bey-data.js?v=2026-11-22-2"></script>
 <script src="battle.js?v=2026-11-22-2"></script>
 <script src="pokemoves.js?v=2026-11-22-2"></script>
-<script src="pokebattle.js?v=2026-12-02-1"></script>
+<script src="pokebattle.js?v=2026-12-05-1"></script>
 <script>
 (function () {
   "use strict";
@@ -755,7 +822,7 @@
   var REFRESH_MS = 60000;
   // Change on every release: a page left open with older code reloads itself,
   // so every phone works out the same Pokémon.
-  var APP_VERSION = "2026-12-05-3";
+  var APP_VERSION = "2026-12-05-4";
   // Sent with every change; the sheet refuses changes from older pages (MIN_CLIENT_GEN in Code.gs).
   var CLIENT_GEN = 20;
   var STORAGE_KEY = "htrc-2026-autumn-v3";
@@ -1153,6 +1220,99 @@
     img.alt = alt || "";
     loadPicture(img, pictureUrls(dexNo, shiny, false), function (isPixel) { img.className = (cls || "pop") + (isPixel ? " sprite" : ""); });
     return img;
+  }
+  // The official Tera Jewel gem of a Tera Type (128 px, Pokémon Masters EX art, kept in the repo).
+  function teraGemUrl(type) { return TERA_TYPES.indexOf(type) >= 0 ? "items/tera/" + type.toLowerCase() + ".png" : ""; }
+  // Makes a picture look Terastallized (type = its new Tera Type) or plain again (type = "").
+  // wrap holds the <img> as its first child; the crystal coat takes the shape of the picture that loaded.
+  function setTeraLook(wrap, img, type) {
+    var crystal = wrap.querySelector(".tera-crystal"), gem = wrap.querySelector(".tera-gem");
+    if (!type || !teraGemUrl(type)) {
+      wrap.classList.remove("tera-look");
+      Array.prototype.slice.call(wrap.querySelectorAll(".tera-crystal, .tera-gem, .tera-glint, .tera-spark")).forEach(function (x) { wrap.removeChild(x); });
+      return wrap;
+    }
+    wrap.classList.add("tera-look");
+    wrap.style.setProperty("--tera", TYPE_COLOURS[type] || "#7be");
+    if (!crystal) { crystal = make("span", "tera-crystal"); wrap.appendChild(crystal); }
+    if (!gem) { gem = document.createElement("img"); gem.className = "tera-gem"; gem.alt = ""; wrap.appendChild(gem); }
+    gem.src = teraGemUrl(type);
+    gem.alt = type + " Tera Jewel";
+    if (!wrap.querySelector(".tera-glint")) wrap.appendChild(make("span", "tera-glint"));
+    if (!wrap.querySelector(".tera-spark")) {
+      // twinkling stars at set places around the Pokémon (each with its own timing)
+      [[8, 30, 0], [82, 22, .7], [88, 70, 1.3], [14, 78, 1.9], [50, 88, .4], [68, 8, 1.6]].forEach(function (p) {
+        var sp = make("span", "tera-spark");
+        sp.style.left = p[0] + "%"; sp.style.top = p[1] + "%";
+        sp.style.animationDelay = p[2] + "s"; sp.style.setProperty("--sd", p[2] + "s");
+        wrap.appendChild(sp);
+      });
+    }
+    // The coat follows the picture that loaded (the big artwork, or the small sprite if that failed).
+    if (!img.getAttribute("data-tera-fit")) {
+      img.setAttribute("data-tera-fit", "1");
+      img.addEventListener("load", function () { fitTeraCoat(wrap, img); });
+    }
+    fitTeraCoat(wrap, img);
+    return wrap;
+  }
+  function fitTeraCoat(wrap, img) {
+    var crystal = wrap.querySelector(".tera-crystal"), src = img.currentSrc || img.src;
+    if (!crystal || !src) return;
+    crystal.style.setProperty("--tera-mask", 'url("' + src + '")');
+    teraHead(src, function (head) {
+      // The gem sits on the top of the Pokémon's head, like the Tera Jewel crown in the games.
+      if (!head || wrap.querySelector(".tera-crystal") !== crystal) return;
+      var gemW = parseFloat(getComputedStyle(wrap.querySelector(".tera-gem")).width) / wrap.clientWidth || 0.3;
+      wrap.style.setProperty("--gem-x", (head.x * 100).toFixed(1) + "%");
+      wrap.style.setProperty("--gem-y", ((head.y - gemW * 0.8) * 100).toFixed(1) + "%");
+    });
+  }
+  // Where the top of the Pokémon is in a (square) picture: { x, y } as fractions, from its see-through pixels.
+  // Read from a CORS copy of the picture (the artwork host allows it); null if it cannot be read.
+  var teraHeads = {};
+  function teraHead(src, done) {
+    if (teraHeads[src] !== undefined) { done(teraHeads[src]); return; }
+    var im = new Image();
+    im.crossOrigin = "anonymous";
+    im.onload = function () {
+      try {
+        var S = 96, c = document.createElement("canvas"), x = c.getContext("2d");
+        c.width = S; c.height = S;
+        x.drawImage(im, 0, 0, S, S);
+        var d = x.getImageData(0, 0, S, S).data, top = -1, sum = 0, n = 0;
+        for (var y = 0; y < S && top < 0; y++) for (var i = 0; i < S; i++) if (d[(y * S + i) * 4 + 3] > 60) { top = y; break; }
+        if (top < 0) { teraHeads[src] = null; done(null); return; }
+        // the middle of the head: the solid pixels in a band just below the top
+        for (var yy = top; yy < Math.min(S, top + 8); yy++) for (var j = 0; j < S; j++) if (d[(yy * S + j) * 4 + 3] > 60) { sum += j; n++; }
+        teraHeads[src] = { x: (sum / n + 0.5) / S, y: (top + 2) / S };
+      } catch (e) { teraHeads[src] = null; }
+      done(teraHeads[src]);
+    };
+    im.onerror = function () { teraHeads[src] = null; done(null); };
+    im.src = src;
+  }
+  // A new picture in a Terastallized frame (no frame when the Pokémon still has its first type as Tera Type).
+  // The popup after a change: the picture Terastallizes in front of the child (light rays, crystal shards,
+  // a flash, then the coat and the gem; see .tera-intro in the CSS).
+  function teraIntro(wrap) {
+    wrap.classList.add("tera-intro");
+    wrap.insertBefore(make("span", "tera-rays"), wrap.firstChild.nextSibling);
+    for (var i = 0; i < 16; i++) {
+      var sh = make("span", "tera-shard");
+      sh.style.setProperty("--a", (i * 22.5 + (i % 3) * 7) + "deg");
+      sh.style.setProperty("--d", (95 + (i % 4) * 22) + "%");
+      sh.style.setProperty("--delay", (0.1 + (i % 5) * 0.08) + "s");
+      wrap.appendChild(sh);
+    }
+    wrap.appendChild(make("span", "tera-flash"));
+    return wrap;
+  }
+  function teraArt(img, type, fill) {
+    if (!type) return img;
+    var wrap = make("span", "tera-look" + (fill ? " fill" : ""));
+    wrap.appendChild(img);
+    return setTeraLook(wrap, img, type);
   }
   function setSprite(img, dexNo, alt, shiny) {
     img.alt = alt || "";
@@ -1707,6 +1867,7 @@
     var partnerDex = partner ? partner.c.dex : EVOLUTION_IDS[stage];
     var partnerName = partner ? partner.c.name : EVOLUTION[stage];
     setSprite(el("partner"), partnerDex, partnerName, partner && partner.c.shiny);
+    setTeraLook(el("partnerWrap"), el("partner"), partner ? partner.teraType || "" : "");
     el("trainerName").textContent = "Trainer " + kid().name + " & " + (partner && partner.c.shiny ? "✨" : "") + partnerName;
     renderGrow(partner, !!chosenPartnerId(current, w));
     el("rank").textContent = "Rank " + (s.rank + 1) + " " + RANKS[s.rank];
@@ -2198,7 +2359,7 @@
       if (!m) return { name: k.name, monName: "", level: 0, type: "Normal", dex: 0, species: 0, img: "", score: score, color: color };
       return { name: k.name, monName: (m.c.shiny ? "✨" : "") + m.c.name, level: m.level, type: monEntry(Regions.speciesOf(m.c.dex) || m.c.dex)[1],
         dex: m.c.dex, species: Regions.speciesOf(m.c.dex) || m.c.dex,
-        img: artUrl(m.c.dex, m.c.shiny), img2: spriteUrl(m.c.dex, m.c.shiny), score: score, color: color, teraType: teraTypeOf(m) };
+        img: artUrl(m.c.dex, m.c.shiny), img2: spriteUrl(m.c.dex, m.c.shiny), score: score, color: color, teraType: teraTypeOf(m), teraGem: teraGemUrl(teraTypeOf(m)) };
     });
   }
   function renderBattle() {
@@ -2817,7 +2978,7 @@
     if (isPartner) b.appendChild(make("span", "star", "⭐"));
     if (m.ready.length) b.appendChild(make("span", "up", "⬆"));
     if (m.asleep) b.appendChild(make("span", "zz", "💤"));
-    b.appendChild(artwork(c.dex, c.name, "box-art", c.shiny));
+    b.appendChild(teraArt(artwork(c.dex, c.name, "box-art", c.shiny), m.teraType, true));
     b.appendChild(make("span", "name", (c.shiny ? "✨" : "") + c.name));
     b.appendChild(make("span", "lv", "Lv." + m.level));
     b.onclick = onclick;
@@ -2909,10 +3070,11 @@
     if (!m) { el("monSheet").className = "sheet"; openMonId = null; return false; }
     var c = m.c;
     var art = el("mdArt");
-    if (art.getAttribute("data-dex") !== c.dex + (c.shiny ? "s" : "")) {
+    var artKey = c.dex + (c.shiny ? "s" : "") + (m.teraType ? "-" + m.teraType : "");
+    if (art.getAttribute("data-dex") !== artKey) {
       art.innerHTML = "";
-      art.appendChild(artwork(c.dex, c.name, "md-art", c.shiny));
-      art.setAttribute("data-dex", c.dex + (c.shiny ? "s" : ""));
+      art.appendChild(teraArt(artwork(c.dex, c.name, "md-art", c.shiny), m.teraType));
+      art.setAttribute("data-dex", artKey);
     }
     el("mdName").textContent = "#" + (m.no + 1) + " " + (c.shiny ? "✨ Shiny " : "") + c.name + " Lv." + m.level;
     var typeBox = el("mdType");
@@ -3922,7 +4084,7 @@
       teraTry = !ok && !refused ? row : null;
       if (!ok) return;
       el("teraSheet").className = "sheet";
-      show(make("div", "shard-big", "✦"), "✦ " + m.c.name + " Terastallized into " + type + " type!", "Its Tera Type is now " + type + " · in a Pokémon Battle it uses " + type + " moves!");
+      show(teraIntro(teraArt(artwork(m.c.dex, m.c.name, undefined, m.c.shiny), type)), "✦ " + m.c.name + " Terastallized into " + type + " type!", "Its Tera Type is now " + type + " · in a Pokémon Battle it uses " + type + " moves!");
     });
   }
 

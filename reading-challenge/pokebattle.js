@@ -195,6 +195,87 @@ var PokeBattle = (function () {
       return im;
     });
     function ready(im) { return im && im.complete && im.naturalWidth > 0; }
+    // A Terastallized fighter looks it: a crystal coat in its own shape (facets, rainbow sheen and its Tera
+    // type colour) and the official Tera Jewel gem of its Tera type above its head.
+    var facets = new Image();
+    facets.src = "items/tera/facets.svg";
+    var gems = fighters.map(function (f) {
+      if (!f.tera || !f.teraGem) return null;
+      var im = new Image();
+      im.src = f.teraGem;
+      return im;
+    });
+    var coats = [];
+    function teraCoat(i) {
+      if (coats[i]) return coats[i];
+      var im = pics[i];
+      if (!fighters[i].tera || !ready(im) || !ready(facets)) return null;
+      var S = Math.max(475, im.naturalWidth || 0), c = document.createElement("canvas"), x = c.getContext("2d");
+      c.width = S; c.height = S;
+      x.drawImage(im, 0, 0, S, S);
+      x.globalCompositeOperation = "source-atop";
+      x.globalAlpha = 0.16;
+      x.fillStyle = MOVES[fighters[i].teraType] ? MOVES[fighters[i].teraType][1] : "#7be";
+      x.fillRect(0, 0, S, S);
+      var rb = x.createLinearGradient(0, 0, S, S);
+      rb.addColorStop(0, "#ff8ce6"); rb.addColorStop(0.35, "#82dcff"); rb.addColorStop(0.65, "#fff596"); rb.addColorStop(1, "#96ffc8");
+      x.globalAlpha = 0.16;
+      x.fillStyle = rb;
+      x.fillRect(0, 0, S, S);
+      x.globalAlpha = 0.7;
+      x.drawImage(facets, 0, 0, S, S);
+      coats[i] = c;
+      findHead(i, im.src);
+      return c;
+    }
+    function teraColour(i) { return MOVES[fighters[i].teraType] ? MOVES[fighters[i].teraType][1] : "#7be"; }
+    // The crystal coat with a band of light sweeping across it (every 2.4 s), drawn on a scratch canvas.
+    var shines = [];
+    function shine(i, coat, t) {
+      var S = coat.width, c = shines[i] || (shines[i] = document.createElement("canvas")), x = c.getContext("2d");
+      c.width = S; c.height = S;
+      x.drawImage(coat, 0, 0);
+      var k = (t % 2.4) / 1.4;
+      if (k < 1) {
+        var p = -S * 0.6 + k * S * 2.2, band = x.createLinearGradient(p, 0, p + S * 0.5, S * 0.35);
+        band.addColorStop(0, "rgba(255,255,255,0)"); band.addColorStop(0.5, "rgba(255,255,255,.85)"); band.addColorStop(1, "rgba(255,255,255,0)");
+        x.globalCompositeOperation = "source-atop";
+        x.fillStyle = band;
+        x.fillRect(0, 0, S, S);
+      }
+      return c;
+    }
+    // A white four-point star that grows, turns and fades as ph goes 0 -> 1 (seen in the middle).
+    function twinkle(x0, y0, r, ph) {
+      var a = Math.sin(Math.min(1, ph / 0.7) * Math.PI);
+      if (a <= 0.02 || ph > 0.7) return;
+      g.save(); g.translate(x0, y0); g.rotate(ph * 2); g.globalAlpha *= a;
+      g.fillStyle = "#fff"; g.shadowColor = "#fff"; g.shadowBlur = r * 0.8;
+      var q = r * a;
+      g.beginPath(); g.moveTo(0, -q); g.lineTo(q * 0.16, -q * 0.16); g.lineTo(q, 0); g.lineTo(q * 0.16, q * 0.16);
+      g.lineTo(0, q); g.lineTo(-q * 0.16, q * 0.16); g.lineTo(-q, 0); g.lineTo(-q * 0.16, -q * 0.16); g.closePath(); g.fill();
+      g.restore();
+    }
+    // Where the top of the Pokémon's head is (fractions of the picture), read from a CORS copy of it.
+    var heads = [];
+    function findHead(i, src) {
+      heads[i] = null;
+      var cp = new Image();
+      cp.crossOrigin = "anonymous";
+      cp.onload = function () {
+        try {
+          var S = 96, c = document.createElement("canvas"), x = c.getContext("2d");
+          c.width = S; c.height = S;
+          x.drawImage(cp, 0, 0, S, S);
+          var d = x.getImageData(0, 0, S, S).data, top = -1, sum = 0, n = 0, y, j;
+          for (y = 0; y < S && top < 0; y++) for (j = 0; j < S; j++) if (d[(y * S + j) * 4 + 3] > 60) { top = y; break; }
+          if (top < 0) return;
+          for (y = top; y < Math.min(S, top + 8); y++) for (j = 0; j < S; j++) if (d[(y * S + j) * 4 + 3] > 60) { sum += j; n++; }
+          heads[i] = { x: (sum / n + 0.5) / S, y: (top + 2) / S };
+        } catch (e) { heads[i] = null; }
+      };
+      cp.src = src;
+    }
 
     var st;
     function reset() {
@@ -349,9 +430,26 @@ var PokeBattle = (function () {
       if (i === 1 && W <= H * 1.1) g.scale(-1, 1); // the one at the back faces the others
       if (ready(im)) {
         if (grow < 1) { g.shadowColor = "#fff"; g.shadowBlur = sz * 0.5 * (1 - grow); }
-        g.drawImage(im, -w / 2, -w / 2, w, w);
+        var coat = teraCoat(i), pic = coat ? shine(i, coat, t) : im;
+        if (coat) { g.shadowColor = teraColour(i); g.shadowBlur = sz * (0.1 + 0.06 * Math.sin(t * 2.6)); }
+        g.drawImage(pic, -w / 2, -w / 2, w, w);
+        g.shadowBlur = 0;
+        if (coat && ready(gems[i])) {
+          // the Tera Jewel on its head (above the picture's middle if the head is not known yet), bobbing
+          var hd = heads[i] || { x: 0.5, y: 0.1 }, gw = w * 0.3, bob = Math.sin(t * 2.9) * w * 0.02;
+          var gx = (hd.x - 0.5) * w, gy = (hd.y - 0.5) * w - gw * 0.3 + bob;
+          g.save(); g.translate(gx, gy); g.rotate(Math.sin(t * 2.9) * 0.07);
+          g.shadowColor = teraColour(i); g.shadowBlur = gw * 0.35;
+          g.drawImage(gems[i], -gw / 2, -gw / 2, gw, gw);
+          g.restore();
+          twinkle(gx + gw * 0.28, gy - gw * 0.25, gw * 0.28, (t * 0.45) % 1);
+        }
+        if (coat) for (var sp = 0; sp < 5; sp++) {
+          var ph = (t * 0.42 + sp * 0.2) % 1, ang = sp * 1.257 + 0.6;
+          twinkle(Math.cos(ang) * w * 0.42, Math.sin(ang) * w * 0.36, w * 0.09, ph);
+        }
         // blink when hit: the picture again, added on top (only the Pokémon lights up; its clear background adds nothing)
-        if (hitNow) { g.globalCompositeOperation = "lighter"; g.globalAlpha = alpha * 0.85; g.drawImage(im, -w / 2, -w / 2, w, w); g.drawImage(im, -w / 2, -w / 2, w, w); }
+        if (hitNow) { g.globalCompositeOperation = "lighter"; g.globalAlpha = alpha * 0.85; g.drawImage(pic, -w / 2, -w / 2, w, w); g.drawImage(pic, -w / 2, -w / 2, w, w); }
       } else drawBall(0, 0, w * 0.3, 0);
       g.restore();
       if (k < 0.8) { // the white flash as it comes out
