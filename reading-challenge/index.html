@@ -755,7 +755,7 @@
   var REFRESH_MS = 60000;
   // Change on every release: a page left open with older code reloads itself,
   // so every phone works out the same Pokémon.
-  var APP_VERSION = "2026-12-05-1";
+  var APP_VERSION = "2026-12-05-2";
   // Sent with every change; the sheet refuses changes from older pages (MIN_CLIENT_GEN in Code.gs).
   var CLIENT_GEN = 20;
   var STORAGE_KEY = "htrc-2026-autumn-v3";
@@ -3177,11 +3177,30 @@
     el("sync").textContent = text;
     el("sync").className = "sync" + (isError ? " error" : "");
   }
+  // One child's settings from the sheet. The sheet sends { taiga: { peak: 8, ... } }; a sheet script that sends
+  // the Settings rows as they are ({ "taiga.peak": 8, ... }) is read the same way, so Mega Stones, tickets,
+  // partner and goals never vanish because of the format.
+  var SETTING_INTS = ["target", "mathsTarget", "ticketBase", "peak", "stoneBase"];
+  function kidSettings(all, kidId) {
+    all = all || {};
+    if (all[kidId] && typeof all[kidId] === "object") return all[kidId];
+    var st = { practiceGoals: {} }, found = false;
+    Object.keys(all).forEach(function (key) {
+      var parts = key.split(".");
+      if (parts.length !== 2 || parts[0] !== kidId || all[key] === "" || all[key] === null) return;
+      var v = all[key], n = Number(v), goal = /^(\w+)Goal$/.exec(parts[1]);
+      found = true;
+      if (SETTING_INTS.indexOf(parts[1]) >= 0) { if (isFinite(n) && Math.floor(n) === n) st[parts[1]] = n; }
+      else if (parts[1] === "partnerId") st.partnerId = String(v);
+      else if (goal && isFinite(n) && n > 0) st.practiceGoals[goal[1]] = n;
+    });
+    return found ? st : {};
+  }
   function applyRemote(res) {
     if (!res || !res.ok) throw new Error((res && res.error) || "Bad response");
     var next = emptyState();
     KIDS.forEach(function (k) {
-      var st = res.settings[k.id] || {};
+      var st = kidSettings(res.settings, k.id);
       if (st.target) next.settings.targets[k.id] = st.target;
       if (st.mathsTarget) next.settings.mathsTargets[k.id] = st.mathsTarget;
       next.settings.practiceGoals[k.id] = goalsFrom(st.practiceGoals, k);
