@@ -825,7 +825,7 @@
   var REFRESH_MS = 60000;
   // Change on every release: a page left open with older code reloads itself,
   // so every phone works out the same Pokémon.
-  var APP_VERSION = "2026-12-06-1";
+  var APP_VERSION = "2026-12-06-2";
   // Sent with every change; the sheet refuses changes from older pages (MIN_CLIENT_GEN in Code.gs).
   var CLIENT_GEN = 20;
   var STORAGE_KEY = "htrc-2026-autumn-v3";
@@ -2326,8 +2326,9 @@
   // ---------- Beyblade Battle ----------
   // On Saturday and Sunday every child sees the same battle: the children's Beyblades (battle.js) one week, their
   // partner Pokémon (pokebattle.js) the next, starting with Beyblades in the week of BATTLE_FROM.
-  // Points = Pokémon caught from study (a book, times tables or practice record that caught one) from the
-  // Saturday before to the Friday of this week (UK days), so weekend study counts in the next battle.
+  // Points = Poké Balls filled by study (a book, times tables or practice record that won the Poké Ball reward,
+  // whichever reward was chosen: a catch, 10 Tera Shards or a trade) from the Saturday before to the Friday
+  // of this week (UK days), so weekend study counts in the next battle.
   // The most points wins; the same number means both win. No prize.
   var BATTLE_COLORS = { taiga: "#e3350d", leo: "#2a75bb", yudai: "#2fb36d" };
   var BATTLE_FROM = "2026-11-16";
@@ -2336,11 +2337,14 @@
     var weeks = Math.round((Date.parse(mon + "T12:00:00Z") - Date.parse(BATTLE_FROM + "T12:00:00Z")) / (7 * 864e5));
     return ((weeks % 2) + 2) % 2 === 0 ? "bey" : "poke";
   }
-  function studyCatches(kidId, from, to) {
-    var d = state.kids[kidId];
+  function studyWins(kidId, from, to) {
+    var d = state.kids[kidId], spent = {};
+    // a record that won the Poké Ball and chose Tera Shards, a trade or an old-style evolution has no Pokémon of
+    // its own: it is the source of that shard / trade / evolve entry
+    (d.evolves || []).concat(d.trades || [], d.shards || []).forEach(function (r) { if (r.source) spent[r.source] = true; });
     return d.entries.concat(d.maths, d.practice).filter(function (x) {
       var k = Rules.dayKey(loggedAt(x));
-      return x.mon && loggedAt(x) && k >= from && k <= to;
+      return (x.mon || spent[x.id]) && loggedAt(x) && k >= from && k <= to;
     }).length;
   }
   // This week's battle: { from: the Saturday before, to: Friday, mon: Monday, open: true on Saturday and Sunday }.
@@ -2352,14 +2356,14 @@
     return KIDS.map(function (k) {
       var bs = beysOf(k.id), last = bs[bs.length - 1];
       return { name: k.name, beyName: last ? beyName(last.bey) : "", img: last && beyById(last.bey) ? "beys/" + last.bey + ".jpg" : "",
-        score: studyCatches(k.id, wk.from, wk.to), color: BATTLE_COLORS[k.id] || "#7b3fe4" };
+        score: studyWins(k.id, wk.from, wk.to), color: BATTLE_COLORS[k.id] || "#7b3fe4" };
     });
   }
   // Each child's partner Pokémon (the one shown in My progress) with its level and first type.
   function pokeFighters(wk) {
     var w = world();
     return KIDS.map(function (k) {
-      var m = partnerOf(k.id, w), score = studyCatches(k.id, wk.from, wk.to), color = BATTLE_COLORS[k.id] || "#7b3fe4";
+      var m = partnerOf(k.id, w), score = studyWins(k.id, wk.from, wk.to), color = BATTLE_COLORS[k.id] || "#7b3fe4";
       if (!m) return { name: k.name, monName: "", level: 0, type: "Normal", dex: 0, species: 0, img: "", score: score, color: color };
       return { name: k.name, monName: (m.c.shiny ? "✨" : "") + m.c.name, level: m.level, type: monEntry(Regions.speciesOf(m.c.dex) || m.c.dex)[1],
         dex: m.c.dex, species: Regions.speciesOf(m.c.dex) || m.c.dex,
@@ -2368,7 +2372,7 @@
   }
   // Birthday Pokémon Battle on TAIGA and LEO's birthday weekend (5-6 Dec 2026): everyone's partner Pokémon
   // (Terastallized ones too, as they are when it starts), with a special-move cut-in for every big hit.
-  // Who wins is the same rule as every battle: the most Pokémon caught from study Saturday to Friday.
+  // Who wins is the same rule as every battle: the most Poké Balls filled by study Saturday to Friday.
   var BIRTHDAY_BATTLE = { days: ["2026-12-05", "2026-12-06"], names: ["TAIGA", "LEO"] };
   function renderBirthdayBattle() {
     var box = el("birthdayBattle"), today = Rules.dayKey(Date.now()), wk = battleWeek();
@@ -2383,7 +2387,7 @@
     var b = make("button", "btn purple small", "▶ Watch the Birthday Battle!");
     b.type = "button"; b.id = "watchBirthday";
     b.onclick = function () {
-      PokeBattle.play({ seed: "birthday-" + wk.mon, note: "Pokémon caught from study, " + range, fighters: pokeFighters(wk),
+      PokeBattle.play({ seed: "birthday-" + wk.mon, note: "Poké Balls filled by study, " + range, fighters: pokeFighters(wk),
         birthday: { names: BIRTHDAY_BATTLE.names }, onEnd: render });
     };
     body.appendChild(b);
@@ -2401,14 +2405,14 @@
     var range = fmt(new Date(wk.from + "T00:00")) + " to " + fmt(new Date(wk.to + "T00:00"));
     if (!wk.open) {
       body.appendChild(make("b", "", title + " on Saturday!"));
-      body.appendChild(make("small", "", "Who catches the most Pokémon from Saturday to Friday? " + (poke ? "Their partner Pokémon" : "Their Beyblade") + " wins!"));
+      body.appendChild(make("small", "", "Who fills the most Poké Balls by studying, Saturday to Friday? " + (poke ? "Their partner Pokémon" : "Their Beyblade") + " wins!"));
     } else {
       body.appendChild(make("b", "", title + "!"));
-      body.appendChild(make("small", "", "Who caught the most Pokémon from " + range + "?"));
+      body.appendChild(make("small", "", "Who filled the most Poké Balls from " + range + "?"));
       var b = make("button", "btn purple small", "▶ Watch the battle!");
       b.type = "button"; b.id = "watchBattle";
       b.onclick = function () {
-        var o = { seed: wk.mon, note: "Pokémon caught from study, " + range, onEnd: render };
+        var o = { seed: wk.mon, note: "Poké Balls filled by study, " + range, onEnd: render };
         if (poke) { o.fighters = pokeFighters(wk); PokeBattle.play(o); } else { o.fighters = battleFighters(wk); BeyBattle.play(o); }
       };
       body.appendChild(b);
