@@ -825,7 +825,7 @@
   var REFRESH_MS = 60000;
   // Change on every release: a page left open with older code reloads itself,
   // so every phone works out the same Pokémon.
-  var APP_VERSION = "2026-12-05-5";
+  var APP_VERSION = "2026-12-06-1";
   // Sent with every change; the sheet refuses changes from older pages (MIN_CLIENT_GEN in Code.gs).
   var CLIENT_GEN = 20;
   var STORAGE_KEY = "htrc-2026-autumn-v3";
@@ -2326,8 +2326,9 @@
   // ---------- Beyblade Battle ----------
   // On Saturday and Sunday every child sees the same battle: the children's Beyblades (battle.js) one week, their
   // partner Pokémon (pokebattle.js) the next, starting with Beyblades in the week of BATTLE_FROM.
-  // Points = Pokémon caught from study (a book, times tables or practice record that caught one) from Monday
-  // to Friday of this week (UK days). The most points wins; the same number means both win. No prize.
+  // Points = Pokémon caught from study (a book, times tables or practice record that caught one) from the
+  // Saturday before to the Friday of this week (UK days), so weekend study counts in the next battle.
+  // The most points wins; the same number means both win. No prize.
   var BATTLE_COLORS = { taiga: "#e3350d", leo: "#2a75bb", yudai: "#2fb36d" };
   var BATTLE_FROM = "2026-11-16";
   // "bey" or "poke" for the week starting on Monday `mon`.
@@ -2342,10 +2343,10 @@
       return x.mon && loggedAt(x) && k >= from && k <= to;
     }).length;
   }
-  // This week's battle: { from: Monday, to: Friday, open: true on Saturday and Sunday }.
+  // This week's battle: { from: the Saturday before, to: Friday, mon: Monday, open: true on Saturday and Sunday }.
   function battleWeek() {
     var today = Rules.dayKey(Date.now()), mon = Rules.weekStart(today), fri = Rules.addDays(mon, 4);
-    return { from: mon, to: fri, open: today > fri, kind: battleKind(mon) };
+    return { from: Rules.addDays(mon, -2), to: fri, mon: mon, open: today > fri, kind: battleKind(mon) };
   }
   function battleFighters(wk) {
     return KIDS.map(function (k) {
@@ -2367,7 +2368,7 @@
   }
   // Birthday Pokémon Battle on TAIGA and LEO's birthday weekend (5-6 Dec 2026): everyone's partner Pokémon
   // (Terastallized ones too, as they are when it starts), with a special-move cut-in for every big hit.
-  // Who wins is the same rule as every battle: the most Pokémon caught from study Monday to Friday.
+  // Who wins is the same rule as every battle: the most Pokémon caught from study Saturday to Friday.
   var BIRTHDAY_BATTLE = { days: ["2026-12-05", "2026-12-06"], names: ["TAIGA", "LEO"] };
   function renderBirthdayBattle() {
     var box = el("birthdayBattle"), today = Rules.dayKey(Date.now()), wk = battleWeek();
@@ -2382,7 +2383,7 @@
     var b = make("button", "btn purple small", "▶ Watch the Birthday Battle!");
     b.type = "button"; b.id = "watchBirthday";
     b.onclick = function () {
-      PokeBattle.play({ seed: "birthday-" + wk.from, note: "Pokémon caught from study, " + range, fighters: pokeFighters(wk),
+      PokeBattle.play({ seed: "birthday-" + wk.mon, note: "Pokémon caught from study, " + range, fighters: pokeFighters(wk),
         birthday: { names: BIRTHDAY_BATTLE.names }, onEnd: render });
     };
     body.appendChild(b);
@@ -2400,14 +2401,14 @@
     var range = fmt(new Date(wk.from + "T00:00")) + " to " + fmt(new Date(wk.to + "T00:00"));
     if (!wk.open) {
       body.appendChild(make("b", "", title + " on Saturday!"));
-      body.appendChild(make("small", "", "Who catches the most Pokémon from Monday to Friday? " + (poke ? "Their partner Pokémon" : "Their Beyblade") + " wins!"));
+      body.appendChild(make("small", "", "Who catches the most Pokémon from Saturday to Friday? " + (poke ? "Their partner Pokémon" : "Their Beyblade") + " wins!"));
     } else {
       body.appendChild(make("b", "", title + "!"));
       body.appendChild(make("small", "", "Who caught the most Pokémon from " + range + "?"));
       var b = make("button", "btn purple small", "▶ Watch the battle!");
       b.type = "button"; b.id = "watchBattle";
       b.onclick = function () {
-        var o = { seed: wk.from, note: "Pokémon caught from study, " + range, onEnd: render };
+        var o = { seed: wk.mon, note: "Pokémon caught from study, " + range, onEnd: render };
         if (poke) { o.fighters = pokeFighters(wk); PokeBattle.play(o); } else { o.fighters = battleFighters(wk); BeyBattle.play(o); }
       };
       body.appendChild(b);
