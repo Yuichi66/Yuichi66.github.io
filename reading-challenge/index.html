@@ -805,17 +805,17 @@
   </div>
 </div>
 
-<!-- ?v= must change with APP_VERSION so phones fetch the new files -->
-<script src="evo-data.js?v=2026-11-22-2"></script>
-<script src="dex-data.js?v=2026-11-22-2"></script>
-<script src="growth.js?v=2026-11-22-2"></script>
-<script src="regions.js?v=2026-11-22-2"></script>
-<script src="rules.js?v=2026-11-22-2"></script>
-<script src="parent.js?v=2026-11-22-2"></script>
-<script src="bey-data.js?v=2026-11-22-2"></script>
-<script src="battle.js?v=2026-11-22-2"></script>
-<script src="pokemoves.js?v=2026-11-22-2"></script>
-<script src="pokebattle.js?v=2026-12-05-2"></script>
+<!-- every ?v= is the same as APP_VERSION: change them all together so phones fetch the new files -->
+<script src="evo-data.js?v=2026-12-06-3"></script>
+<script src="dex-data.js?v=2026-12-06-3"></script>
+<script src="growth.js?v=2026-12-06-3"></script>
+<script src="regions.js?v=2026-12-06-3"></script>
+<script src="rules.js?v=2026-12-06-3"></script>
+<script src="parent.js?v=2026-12-06-3"></script>
+<script src="bey-data.js?v=2026-12-06-3"></script>
+<script src="battle.js?v=2026-12-06-3"></script>
+<script src="pokemoves.js?v=2026-12-06-3"></script>
+<script src="pokebattle.js?v=2026-12-06-3"></script>
 <script>
 (function () {
   "use strict";
@@ -825,7 +825,7 @@
   var REFRESH_MS = 60000;
   // Change on every release: a page left open with older code reloads itself,
   // so every phone works out the same Pokémon.
-  var APP_VERSION = "2026-12-06-2";
+  var APP_VERSION = "2026-12-06-3";
   // Sent with every change; the sheet refuses changes from older pages (MIN_CLIENT_GEN in Code.gs).
   var CLIENT_GEN = 20;
   var STORAGE_KEY = "htrc-2026-autumn-v3";
@@ -1168,10 +1168,11 @@
   function target() { return state.settings.targets[current]; }
   function mathsTarget() { return state.settings.mathsTargets[current]; }
   function dayDate(i) { return new Date(START.getFullYear(), START.getMonth(), START.getDate() + i); }
+  // Today as a day number from START, on the UK calendar (like Rules.dayKey), so a phone set to another time zone
+  // (on holiday) counts the same day as the rank, Great week and battle code. In the UK it is the phone's own date.
   function todayIndex() {
-    var now = new Date();
-    var t = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    return Math.round((t - START) / 86400000);
+    var p = Rules.dayKey(Date.now()).split("-").map(Number);
+    return Math.round((Date.UTC(p[0], p[1] - 1, p[2]) - Date.UTC(START.getFullYear(), START.getMonth(), START.getDate())) / 86400000);
   }
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   function fmt(d) { return DAY_NAMES[d.getDay()] + " " + d.getDate() + " " + MONTHS[d.getMonth()]; }
@@ -1887,10 +1888,11 @@
   }
   // ---------- holiday event ----------
   var EVENT_BOOKS = 5;
-  // Books passed during the holiday event (records logged inside its dates).
+  // Books passed during the holiday event: counted by when the sheet saved them (savedAt), like the sheet does
+  // (a book typed at 23:59 on the last day but saved after midnight does not count); the phone's time if not sent.
   function eventBooks(kidId) {
     var ev = state.settings.event;
-    return state.kids[kidId].entries.filter(function (e) { return isPass(e) && Rules.inEvent(loggedAt(e), ev); }).length;
+    return state.kids[kidId].entries.filter(function (e) { return isPass(e) && Rules.inEvent(e.savedAt || loggedAt(e), ev); }).length;
   }
   function eventDone(kidId) {
     var ev = state.settings.event;
@@ -2182,6 +2184,10 @@
         if (c) row.appendChild(sprite(c.dex, "", c.name, c.shiny));
         tile.appendChild(row);
         tile.appendChild(make("div", "tier-pick got", "✓ " + (c ? c.name : "Got it!")));
+      } else if (reached && API_URL && !(Number(state.settings.peaks[current]) >= rank)) {
+        // Just reached: the sheet takes Choose once it has the new rank (saved within seconds, see savePeaks).
+        tile.appendChild(make("div", "tier-pick", "Pick 1 legendary!"));
+        tile.appendChild(make("small", "", "⏳ Saving your new rank..."));
       } else if (reached) {
         tile.appendChild(make("div", "tier-pick", "Pick 1 legendary!"));
         var b = make("button", "btn small tier-btn", "🌟 Choose!");
@@ -2912,8 +2918,10 @@
       var floor = m.c.fresh ? Math.max(Growth.START_LEVEL, m.evolvedAt || 0) : Growth.minLevel(m.c.dex);
       var fromExp = Growth.levelFrom(base, m.exp);
       m.level = Math.max(floor, fromExp);
-      // After a deleted record the form can be above its EXP: start the bar again from 0.
-      m.progress = m.level > fromExp ? { have: 0, need: Growth.EXP_PER_LEVEL } : Growth.progressFrom(base, m.exp);
+      // After a deleted record the form can be above its EXP: the bar starts from 0 and shows the EXP really
+      // needed for the next level (its EXP must first catch up with its level).
+      m.progress = m.level <= fromExp ? Growth.progressFrom(base, m.exp) : m.level >= Growth.MAX_LEVEL ? null :
+        { have: 0, need: (m.level + 1 - base) * Growth.EXP_PER_LEVEL - m.exp };
       m.ready = m.asleep ? [] : Growth.readyOf(m.c.dex, m.level);
       m.evolvesAt = Growth.evolvesAt(m.c.dex);
       m.stones = Growth.stoneOf(m.c.dex);
@@ -3390,7 +3398,8 @@
     });
     return found ? st : {};
   }
-  function applyRemote(res) {
+  // sent: the change this reply answers (null for a reload).
+  function applyRemote(res, sent) {
     if (!res || !res.ok) throw new Error((res && res.error) || "Bad response");
     var next = emptyState();
     KIDS.forEach(function (k) {
@@ -3430,14 +3439,17 @@
       else next.kids[e.kid].entries.push(e);
     });
     if (ticketTry && next.kids[ticketTry.tx.kid].trades.some(function (t) { return t.id === ticketTry.tx.id; })) ticketTry = null;
-    // The last "Not saved" record turned out to be saved: start fresh next time.
+    // The last "Not saved" record turned out to be saved: start fresh next time (and finish it, see saveRecord).
+    var savedLate = null;
     if (lastTry && KIDS.some(function (k) {
       var d = next.kids[k.id];
       return d.entries.concat(d.maths, d.practice).some(function (x) { return x.id === lastTry.id; });
-    })) lastTry = null;
+    })) { savedLate = lastTry; lastTry = null; }
     state = next;
     save();
     render();
+    // Any reply but the resend of that record itself (which finishes it through its own save).
+    if (savedLate && savedLate.finish && !(sent && sent.entry && sent.entry.id === savedLate.id)) savedLate.finish();
     sheetLoadedAt = new Date();
     setSync("☁ Shared · updated " + sheetLoadedAt.toTimeString().slice(0, 5), false);
   }
@@ -3480,7 +3492,7 @@
       if (payload && (!res || !res.ok)) throw new Error((res && res.error) || "Bad response");
       // Two saves at once: an older save's reply never replaces a newer one's.
       if (payload) { if (seq < appliedSaveSeq) return; appliedSaveSeq = seq; }
-      applyRemote(res);
+      applyRemote(res, payload || null);
       freezeOlderCatches();
       savePeaks();
     }, function (err) { finish(); throw err; });
@@ -3786,8 +3798,9 @@
       saveRecord(item, listName, again.ev, button, function (ok) { done(ok, again.evo); }, again.evo, again.wins);
       return;
     }
-    var trade = wins && canTrade(item.kid);
-    if (!trade) { saveRecord(item, listName, null, button, done, null, wins); return; }
+    // A full Poké Ball always offers the choice (catch or Tera Shards); TRADE only shows when a trade is possible
+    // (not when all of this child's, or all the brothers', Pokémon are resting).
+    if (!wins || (API_URL && !(state.serverGen >= 2))) { saveRecord(item, listName, null, button, done, null, wins); return; }
     rewardKid = item.kid;
     rewardDone = function (choice) {
       if (!choice) { saveRecord(item, listName, null, button, done, null, wins); return; }
@@ -3801,7 +3814,7 @@
       var info = tradeInfo(choice, item.kid);
       saveRecord(item, listName, tx, button, function (ok) { done(ok, info); }, info, wins);
     };
-    showReward();
+    showReward(canTrade(item.kid));
   }
   // Shown with the next result screen: the experience the partner got. OK then offers the evolution if it is ready.
   var growthNote = null, evolveAfterOk = null;
@@ -3817,6 +3830,8 @@
   // wins: decided once when the record was typed (the meter may move while the reward screen is open).
   function saveRecord(item, listName, ev, button, done, evo, wins) {
     var who = item.kid;
+    // Sending it again: from now on only this save finishes it (no second result screen from another reply).
+    if (lastTry && lastTry.id === item.id) lastTry.finish = null;
     // A record that catches saves its Pokémon now, so no later change can turn it into another one.
     if (wins && !ev) {
       item.mon = forKid(who, function () { return nextMon(item.id)[3]; });
@@ -3853,9 +3868,24 @@
       else if (ev) state.kids[who].evolves = state.kids[who].evolves.concat([ev]);
     }, function (ok, refused) {
       button.disabled = false;
-      lastTry = ok || refused ? null : { key: tryKey(item), id: item.id, chosen: true, ev: ev, evo: evo || null, partner: item.partner, wins: !!wins };
+      lastTry = ok || refused ? null : { key: tryKey(item), id: item.id, chosen: true, ev: ev, evo: evo || null, partner: item.partner, wins: !!wins,
+        // The sheet may have saved it after all (only the reply was lost). When a refresh shows it is there and
+        // its form is still open, finish as if it was saved, so a second Save cannot make a copy.
+        finish: function () {
+          var form = el(RECORD_SHEETS[listName]);
+          if (current !== item.kid || !formShows(listName, item)) return;
+          if (form && (" " + form.className + " ").indexOf(" show ") >= 0 && (" " + el("overlay").className + " ").indexOf(" show ") < 0) done(true, null);
+        } };
       done(ok, null);
     });
+  }
+  var RECORD_SHEETS = { entries: "readSheet", maths: "mathsSheet", practice: "practiceSheet" };
+  // The open form still holds exactly this record (not a new one being typed).
+  function formShows(listName, item) {
+    if (listName === "maths") return parseInt(el("mCorrect").value, 10) === item.correct;
+    if (listName === "practice") return practiceType === item.type && parseInt(el("pCorrect").value, 10) === item.correct;
+    if (el("fTitle").value.replace(/\s+/g, " ").trim() !== item.title || el("fSite").value !== item.site) return false;
+    return item.site === NO_QUIZ || (parseInt(el("fScore").value, 10) === item.score && parseInt(el("fTotal").value, 10) === item.total);
   }
   // After "Not saved", sending the same thing again reuses the id, so the sheet never gets two copies.
   var lastTry = null;
@@ -3863,7 +3893,8 @@
   function recordId(item, seed) {
     return lastTry && lastTry.key === tryKey(item) ? lastTry.id : newId(seed);
   }
-  function showReward() {
+  function showReward(tradeOk) {
+    el("rwTrade").className = "btn blue" + (tradeOk ? "" : " hidden");
     el("rwShardPick").className = "hidden";
     el("rwPick").className = "reward-pick";
     el("rewardSheet").className = "sheet show";
@@ -4102,17 +4133,21 @@
     openSheet("teraSheet");
   }
   el("teLater").onclick = function () { el("teraSheet").className = "sheet"; };
+  // One Tera change at a time: a quick second tap on another type is ignored until the first is answered.
+  var teraSaving = false;
   function saveTera(m, type, button) {
     var who = current;
-    if (shardCounts(who)[type] < SHARDS_TO_CHANGE || m.asleep) return;
+    if (teraSaving || shardCounts(who)[type] < SHARDS_TO_CHANGE || m.asleep) return;
     var row = (teraTry && teraTry.target === m.id && teraTry.teraType === type) ? teraTry :
       { id: newId(), kid: who, type: "tera", day: todayIndex(), target: m.id, teraType: type, spent: SHARDS_TO_CHANGE };
     button.disabled = true;
+    teraSaving = true;
     commit({ action: "tera", tera: row }, function () {
       if (state.kids[who].teras.some(function (t) { return t.id === row.id; })) return;
       state.kids[who].teras = (state.kids[who].teras || []).concat([{ id: row.id, kid: who, type: "tera", day: row.day, target: row.target, teraType: row.teraType, spent: row.spent, seq: localSeq() }]);
     }, function (ok, refused) {
       button.disabled = false;
+      teraSaving = false;
       teraTry = !ok && !refused ? row : null;
       if (!ok) return;
       el("teraSheet").className = "sheet";

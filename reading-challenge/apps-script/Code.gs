@@ -39,7 +39,7 @@ var PARTNER_COL = 12;
 var SHINY_COL = 13;
 var MAX_ID = 40;
 // Pages older than this may work out Pokémon differently, so their changes are refused.
-var MIN_CLIENT_GEN = 9;
+var MIN_CLIENT_GEN = 20;
 // Tells pages that this sheet code knows trades (2) and levels, level-up evolutions and Mega Stones (3), the Poké Ball meter (4), all 1,025 Pokémon and regions (5), shiny Pokémon (6), French (7), prize Pokémon (8), no end date, holiday events (9; the parent PIN was dropped on 14 Nov), prize balls from books again (10), school awards (11), gym badges (12), rank legends (13), great weeks (14), Seneca (15), resting Pokémon (17; 16 took them away for good and was never used), Beyblades (18), bonus Beyblades (19), Tera Shards (20).
 var SERVER_GEN = 20;
 // A gym badge or rank legend can give a Beyblade instead of a Pokémon: the row keeps "mon" empty and the Beyblade
@@ -144,6 +144,8 @@ function snapshot_(gen) {
     return r[0] !== "" && r[2] !== "release" && (REST_TYPES.indexOf(r[2]) < 0 || gen >= REST_GEN) && (!isBeyRow_(r) || gen >= BEY_GEN) && (r[2] !== "bonus" || gen >= BONUS_GEN) && (r[2] !== "shard" && r[2] !== "tera" || gen >= SHARD_GEN);
   }).map(function (r) {
     var base = { id: String(r[0]), kid: String(r[1]), type: String(r[2]), day: Number(r[3]), site: String(r[5]), mon: Number(r[MON_COL - 1]) || 0 };
+    // When the sheet wrote a book (the holiday event counts books by this, see addEventMon_).
+    if (base.type === "read" && r[9] instanceof Date) base.savedAt = r[9].getTime();
     if (base.type === "maths" || PRACTICE_SITES.hasOwnProperty(base.type)) {
       base.correct = Number(r[8]);
       base.partner = String(r[PARTNER_COL - 1] || "");
@@ -246,10 +248,17 @@ function addWithReward_(entry, evolve, trade, shard) {
   if (!entry) throw new Error("Missing entry");
   var id = String(entry.id || "").slice(0, 40);
   if (!id) throw new Error("Missing id");
-  if (rowOf_(id) > 0) return;
+  if (rowOf_(id) > 0) { finishReward_(id, entry, trade, shard); return; }
   // A win no longer evolves a Pokémon (evolutions now come from levels and Mega Stones).
   if (evolve) throw new Error("Bad evolution");
   checkPartner_(entry);
+  checkReward_(id, entry, trade, shard);
+  addEntry_(entry);
+  if (trade) addEntry_(trade);
+  if (shard) addShardRow_(shard);
+}
+
+function checkReward_(id, entry, trade, shard) {
   if (trade) {
     if (trade.type !== "trade" || Number(trade.day) !== Number(entry.day) || !trade.id) throw new Error("Bad trade");
     if (String(trade.kid) !== String(entry.kid)) throw new Error("Bad trade");
@@ -262,9 +271,27 @@ function addWithReward_(entry, evolve, trade, shard) {
     if (String(shard.source || "") !== id) throw new Error("Unknown reward for the Tera Shards");
     if (TERA_TYPES.indexOf(String(shard.shardType)) < 0 || Number(shard.count) !== SHARDS_PER_REWARD) throw new Error("Bad Tera Shards");
   }
-  addEntry_(entry);
+}
+
+// The record is already there (a resend). If the save stopped after the record but before its trade or Tera
+// Shard row, write that row now (the same checks as a first save). Nothing happens when the record caught a
+// Pokémon, already has its reward, or was saved by another kid.
+function finishReward_(id, entry, trade, shard) {
+  var reward = trade || shard;
+  if (!reward) return;
+  var rows = entriesSheet_().getDataRange().getValues().slice(1);
+  var rec = null;
+  rows.forEach(function (r) { if (String(r[0]) === id) rec = r; });
+  if (!rec || String(rec[1]) !== String(entry.kid) || Number(rec[MON_COL - 1]) > 0) return;
+  var rid = String(reward.id || "").slice(0, MAX_ID);
+  if (rows.some(function (r) {
+    return String(r[0]) === rid || ((r[2] === "trade" || r[2] === "shard" || r[2] === "evolve") && String(r[4]) === id);
+  })) return;
+  // If the reward is no longer possible (the boxes changed), the record stays as it is and the resend still
+  // succeeds, so the page never sends the record again as a new one. The ball is then free for the next record.
+  try { checkReward_(id, entry, trade, shard); } catch (e) { return; }
   if (trade) addEntry_(trade);
-  if (shard) addShardRow_(shard);
+  else addShardRow_(shard);
 }
 
 // A Tera Shard reward paid for by a record: "title" = the record, "site" = the type, "score" = how many.
@@ -521,6 +548,9 @@ function deleteEntry_(id) {
   if (rows.some(function (r) { return r[2] === "evolve" && String(r[4]) === id && grown[String(r[5])]; })) {
     throw new Error("Not possible: this record evolved a Pokémon that has grown since, so it cannot be deleted.");
   }
+  // The Pokémon this record caught has evolved by level or a Mega Stone since: deleting it would lose that
+  // Mega Stone and leave the evolution behind.
+  if (grown[id]) throw new Error("Not possible: the Pokémon from this record has evolved since, so it cannot be deleted.");
   for (var i = rows.length - 1; i >= 1; i--) {
     if (String(rows[i][0]) === id || (rows[i][2] === "evolve" && String(rows[i][4]) === id) ||
         (rows[i][2] === "shard" && String(rows[i][4]) === id) || (rows[i][2] === "tera" && String(rows[i][5]) === id)) sheet.deleteRow(i + 1);
@@ -959,9 +989,10 @@ function sheet_(name, headers) {
   return sheet;
 }
 
-// A leading "=" (or +, -, @) would be read as a formula by Sheets; "'" keeps it as text.
+// A leading "=" (or +, -, @) would be read as a formula by Sheets, and a title of only digits and date signs
+// (like "1/2" or "2026") as a number or a date; "'" keeps it as text.
 function asText_(text) {
-  return /^[=+\-@]/.test(text) ? "'" + text : text;
+  return /^[=+\-@]/.test(text) || /^[0-9\s.,\/:%]+$/.test(text) ? "'" + text : text;
 }
 
 function isInt_(n) {

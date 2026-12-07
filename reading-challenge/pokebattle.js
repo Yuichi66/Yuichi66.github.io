@@ -10,6 +10,8 @@
 var PokeBattle = (function () {
   "use strict";
   var K = BeyBattle.kit, clamp = K.clamp, ease = K.ease, pop = K.pop;
+  // "Reduce Motion" on the phone: no screen shake, a softer white flash.
+  var CALM = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
   // ---------- moves by type: name, colours, how it looks ----------
   var MOVES = {
@@ -702,7 +704,7 @@ var PokeBattle = (function () {
       }
       g.fillStyle = "#3f8f3a"; g.fillRect(0, 0, W, H);
       g.save();
-      var sh = s.shake * Math.min(W, H);
+      var sh = (CALM ? 0 : s.shake) * Math.min(W, H);
       g.translate((Math.random() - 0.5) * sh * 2, (Math.random() - 0.5) * sh * 2);
       g.drawImage(bgCache, 0, 0, W, H);
       if (opts.birthday) drawBalloons(t);
@@ -727,7 +729,7 @@ var PokeBattle = (function () {
         g.restore();
       });
       g.restore();
-      if (s.flash > 0) { g.fillStyle = "rgba(255,255,255," + s.flash * 0.55 + ")"; g.fillRect(0, 0, W, H); }
+      if (s.flash > 0) { g.fillStyle = "rgba(255,255,255," + s.flash * (CALM ? 0.15 : 0.55) + ")"; g.fillRect(0, 0, W, H); }
       // title
       if (t < 1.6) {
         var a1 = clamp((1.6 - t) / 0.3, 0, 1), S = Math.min(W, H);

@@ -5,6 +5,8 @@
 // BeyBattle.result(scores) -> { kos: [[i, ...], ...] (lowest group first), winners: [i, ...] }
 var BeyBattle = (function () {
   "use strict";
+  // "Reduce Motion" on the phone: no screen shake (pokebattle.js also softens its white flash).
+  var CALM = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
   // ---------- result: who is knocked out when, and who wins ----------
   function result(scores) {
@@ -47,6 +49,10 @@ var BeyBattle = (function () {
       for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       this.noise = buf;
       if (this.ctx.state === "suspended") this.ctx.resume();
+      // Back from another app (iPhone stops the sound then): start it again.
+      var ctx = this.ctx;
+      this.onShow = function () { if (!document.hidden && ctx.state !== "running" && ctx.state !== "closed") { try { ctx.resume(); } catch (e2) { /* no sound */ } } };
+      document.addEventListener("visibilitychange", this.onShow);
     } catch (e) { this.ctx = null; }
   }
   Sound.prototype.env = function (node, t, peak, decay) {
@@ -119,15 +125,15 @@ var BeyBattle = (function () {
       h.oscs.forEach(function (o) { o.stop(t + 0.7); });
     }
   };
-  Sound.prototype.close = function () { this.hum(false); if (this.ctx && this.ctx.close) { var c = this.ctx; setTimeout(function () { c.close(); }, 800); } };
+  Sound.prototype.close = function () { this.hum(false); if (this.onShow) document.removeEventListener("visibilitychange", this.onShow); if (this.ctx && this.ctx.close) { var c = this.ctx; setTimeout(function () { c.close(); }, 800); } };
 
   // ---------- styles and screen ----------
   var CSS = ".bb{position:fixed;top:0;left:0;right:0;bottom:0;z-index:30;background:#04070f;color:#fff;font-family:inherit;touch-action:none}" +
     ".bb canvas{position:absolute;top:0;left:0;right:0;bottom:0;width:100%;height:100%;display:block}" +
     ".bb-x{position:absolute;top:12px;top:max(12px,env(safe-area-inset-top));right:12px;z-index:2;width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,.6);background:rgba(0,0,0,.45);color:#fff;font-family:inherit;font-weight:bold;font-size:20px;line-height:1;cursor:pointer}" +
-    ".bb-end{position:absolute;left:50%;bottom:18px;bottom:max(18px,env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;transition:opacity .5s,transform .5s;z-index:2;width:min(92vw,440px);" +
+    ".bb-end{position:absolute;left:50%;bottom:18px;bottom:max(18px,env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;pointer-events:none;transition:opacity .5s,transform .5s;z-index:2;width:min(92vw,440px);" +
     "background:rgba(10,16,34,.86);border:3px solid #ffcb05;border-radius:20px;padding:14px 16px;text-align:center;box-shadow:0 0 30px rgba(255,203,5,.35)}" +
-    ".bb-end.show{opacity:1;transform:translate(-50%,0)}" +
+    ".bb-end.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}" +
     ".bb-end b{display:block;font-size:24px;color:#ffcb05;margin-bottom:6px}" +
     ".bb-end .bb-scores{font-size:17px;font-weight:bold;line-height:1.5}" +
     ".bb-end small{display:block;opacity:.75;margin:4px 0 10px}" +
@@ -459,7 +465,7 @@ var BeyBattle = (function () {
       var s = state, t = s.t;
       g.setTransform(DPR, 0, 0, DPR, 0, 0);
       var R = Math.min(W * 0.46, H * 0.36), cx = W / 2, cy = H * 0.52;
-      var sh = s.shake * R;
+      var sh = (CALM ? 0 : s.shake) * R;
       g.fillStyle = "#02040a"; g.fillRect(0, 0, W, H);
       g.save();
       // Math.random here, not the seeded one: drawing happens a different number of times on each phone.
@@ -592,7 +598,8 @@ var BeyBattle = (function () {
       ok.className = "bb-ok"; ok.type = "button"; ok.textContent = "OK!";
       ok.onclick = finish;
       end.appendChild(b); end.appendChild(sc); end.appendChild(note); end.appendChild(again); end.appendChild(ok);
-      setTimeout(function () { end.className = "bb-end show"; }, 900);
+      // only if it is still won: "Watch again" in the meantime starts over with an empty card
+      setTimeout(function () { if (state.won) end.className = "bb-end show"; }, 900);
     }
 
     // ---------- loop ----------
