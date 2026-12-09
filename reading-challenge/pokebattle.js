@@ -3,8 +3,8 @@
 // the browser. The battle is a script made from the seed and the scores: the lowest faints first, the winner
 // keeps some HP, so every phone shows the same battle and it always ends as the scores say. Needs battle.js.
 // Each Pokémon uses its real moves (pokemoves.js; dex = its form, species = its species).
-// PokeBattle.play({ fighters: [{ name, monName, level, type, dex, species, img, score, color, teraType }], seed, note, onEnd })
-// A fighter with a teraType different from its first type Terastallizes when sent out: it fights as its Tera type
+// PokeBattle.play({ fighters: [{ name, monName, level, type, dex, species, img, score, color, teraType, terastal }], seed, note, onEnd })
+// A fighter with a teraType different from its first type (or terastal: Tera Shards used on it) Terastallizes when sent out: it fights as its Tera type
 // for the whole battle (in the games Terastallization lasts the battle), uses moves of that type first, and those
 // moves hit harder — but who wins never changes, so every phone still shows the same battle.
 var PokeBattle = (function () {
@@ -165,7 +165,8 @@ var PokeBattle = (function () {
     // Tera type for the whole battle (in the games Terastallization lasts the battle).
     fighters.forEach(function (f) {
       f.teraType = f.teraType || "";
-      f.tera = !!(f.teraType && f.teraType !== f.type);
+      // terastal: Tera Shards were used on it, so it Terastallizes even into its own type (9 Dec 2026).
+      f.tera = !!(f.teraType && (f.teraType !== f.type || f.terastal));
       f.battleType = f.tera ? f.teraType : f.type;
     });
     var root = document.createElement("div");
