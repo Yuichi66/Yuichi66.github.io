@@ -294,6 +294,54 @@
   .overlay .news-grid img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 4px 8px rgba(0,0,0,.5)); }
   .overlay .news-grid figcaption { font-size: 13px; font-weight: bold; line-height: 1.2; }
   @keyframes evolve { 0% { filter: brightness(1); transform: scale(1); } 30% { transform: scale(.9); } 50% { transform: scale(1.1); } 100% { filter: brightness(0) invert(1) drop-shadow(0 0 30px #fff); transform: scale(1.15); } }
+  /* Changing form with Form Shards (the popup): an aurora in the old and new type colours swirls behind the old form,
+     orbs of light spiral into it, it charges and turns white, a flash, then the new form bursts out in the colour of
+     its new type with turning light rays and twinkling stars. --oc = old type colour, --fc = new type colour. */
+  .form-stage { position: relative; width: min(72vw, 320px); height: min(72vw, 320px); margin: 0 auto; }
+  .form-stage > .pop { position: relative; z-index: 2; }
+  .fs-swirl, .fs-orb, .fs-flash, .fs-rays, .fs-spark { position: absolute; pointer-events: none; }
+  .fs-swirl { inset: -32%; z-index: 0; border-radius: 50%; opacity: 0; filter: blur(5px);
+    background: conic-gradient(from 0deg, var(--oc), #fff, var(--fc), #b98cff, #7fe9ff, var(--oc));
+    -webkit-mask: radial-gradient(circle, transparent 20%, #000 32%, #000 42%, transparent 70%); mask: radial-gradient(circle, transparent 20%, #000 32%, #000 42%, transparent 70%);
+    animation: fsSwirlIn .9s ease-out forwards, teraSpin 2.6s linear infinite; }
+  @keyframes fsSwirlIn { to { opacity: .95; } }
+  .fs-orb { left: 50%; top: 50%; width: 8%; aspect-ratio: 1; z-index: 3; border-radius: 50%; opacity: 0;
+    background: radial-gradient(circle, #fff 0 24%, var(--c, var(--fc)) 52%, transparent 72%);
+    animation: fsOrb 1.5s cubic-bezier(.55, 0, .85, .45) var(--delay, 0s) forwards; }
+  @keyframes fsOrb {
+    0% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--a)) translateY(-620%) scale(1.3); }
+    15% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, -50%) rotate(calc(var(--a) + 220deg)) translateY(-20%) scale(.3); } }
+  .overlay .form-stage .pop.fs-old { animation: fsCharge 2.4s ease-in forwards; }
+  @keyframes fsCharge {
+    0% { filter: drop-shadow(0 0 0 var(--oc)) brightness(1); transform: scale(1) rotate(0); }
+    35% { filter: drop-shadow(0 0 16px var(--oc)) drop-shadow(0 0 4px #fff) brightness(1.15); transform: scale(.94) rotate(-3deg); }
+    50% { transform: scale(1.05) rotate(3deg); }
+    65% { transform: scale(.97) rotate(-2deg); }
+    80% { transform: scale(1.04) rotate(1deg); }
+    100% { filter: brightness(0) invert(1) drop-shadow(0 0 34px #fff); transform: scale(1.14) rotate(0); } }
+  .fs-flash { inset: -75%; z-index: 4; border-radius: 50%; opacity: 0; background: radial-gradient(circle, #fff 0 20%, color-mix(in srgb, var(--fc) 55%, #fff) 38%, transparent 66%); animation: teraFlash 1.2s ease-out 2.05s forwards; }
+  .fs-rays { inset: -48%; z-index: 1; border-radius: 50%; opacity: 0;
+    background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--fc) 70%, #fff) 0 7deg, transparent 7deg 18deg, rgba(255,255,255,.8) 18deg 21deg, transparent 21deg 30deg);
+    -webkit-mask: radial-gradient(circle, #000 16%, transparent 68%); mask: radial-gradient(circle, #000 16%, transparent 68%);
+    animation: teraRaysIn .7s ease-out .2s forwards, teraSpin 12s linear infinite; }
+  .overlay .form-stage .pop.fs-new { animation: fsReveal .9s cubic-bezier(.2, 1.6, .4, 1) both, fsAura 2.4s ease-in-out .9s infinite, hop 1.4s ease-in-out .9s infinite; }
+  @keyframes fsReveal { 0% { opacity: 0; transform: scale(.25); filter: brightness(0) invert(1) drop-shadow(0 0 30px #fff); } 35% { opacity: 1; } 100% { opacity: 1; transform: scale(1); filter: brightness(1) drop-shadow(0 0 14px var(--fc)); } }
+  @keyframes fsAura { 0%, 100% { filter: drop-shadow(0 0 8px var(--fc)) drop-shadow(0 6px 12px rgba(0,0,0,.5)); } 50% { filter: drop-shadow(0 0 24px var(--fc)) drop-shadow(0 0 6px #fff); } }
+  .fs-spark { z-index: 3; color: #fff; font-size: clamp(14px, 5vw, 24px); text-shadow: 0 0 8px var(--fc), 0 0 2px #fff; opacity: 0; animation: teraTwinkle 1.8s ease-in-out var(--delay, 0s) infinite; }
+  /* The Form Shards prize (the popup after a reward): a crystal in all the region colours floats and shines. */
+  .fs-gem { position: relative; width: min(46vw, 200px); margin: 0 auto 4px; animation: pop .6s ease-out, fsFloat 2.6s ease-in-out .6s infinite; filter: drop-shadow(0 0 18px rgba(185, 140, 255, .85)) drop-shadow(0 8px 14px rgba(0,0,0,.5)); }
+  .fs-gem svg { display: block; width: 100%; height: auto; }
+  .fs-gem .fs-sheen { animation: fsSheen 2.8s ease-in-out 1s infinite; }
+  .fs-gem .fs-count { position: absolute; right: -6%; bottom: 6%; font-size: clamp(22px, 8vw, 34px); font-weight: bold; color: #fff; text-shadow: 2px 2px 0 #7b3fe4, 0 0 10px #b98cff; }
+  .fs-gem .fs-spark { --fc: #b98cff; }
+  @keyframes fsFloat { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-8%) rotate(3deg); } }
+  @keyframes fsSheen { 0% { transform: translateX(-120%); } 55%, 100% { transform: translateX(120%); } }
+  @media (prefers-reduced-motion: reduce) {
+    .form-stage *, .fs-gem, .fs-gem * { animation: none !important; }
+    .fs-orb, .fs-flash, .fs-spark { display: none; }
+    .fs-rays, .fs-swirl { opacity: .7; }
+  }
   .entry .meta { font-size: 12px; color: #555; margin-top: 2px; }
   .entry .del { position: absolute; top: 4px; right: 4px; border: none; background: none; cursor: pointer; font-size: 14px; color: #999; }
   .empty-dex { color: #666; }
@@ -541,6 +589,7 @@
     <button class="btn blue small trade-btn" type="button" id="boxTrade"></button>
     <div class="stones" id="boxStones"></div>
     <div class="stones" id="boxShards"></div>
+    <div class="stones" id="boxFormShards"></div>
     <div class="stones" id="boxRegion"></div>
     <div class="box" id="box"></div>
     <div class="sub-h" id="beyTitle"></div>
@@ -681,7 +730,7 @@
   </form>
 </div>
 
-<!-- Reward: catch a new Pokémon, trade, or take Tera Shards -->
+<!-- Reward: catch a new Pokémon, trade, or take Tera Shards or Form Shards -->
 <div class="sheet" id="rewardSheet">
   <div class="sheet-card">
     <h3>🎉 You did it! Pick your reward</h3>
@@ -689,6 +738,7 @@
       <button class="btn" type="button" id="rwCatch">🎯 Catch a NEW Pokémon</button>
       <button class="btn blue" type="button" id="rwTrade">🔁 TRADE with a friend</button>
       <button class="btn purple" type="button" id="rwShards">💎 10 Tera Shards</button>
+      <button class="btn purple" type="button" id="rwForm">🌏 10 Form Shards</button>
     </div>
     <div id="rwShardPick" class="hidden">
       <p class="pz-note">Pick a type: you get <b>10 Tera Shards</b> of that type. 50 shards of one type change a Pokémon's Tera Type!</p>
@@ -806,16 +856,17 @@
 </div>
 
 <!-- every ?v= is the same as APP_VERSION: change them all together so phones fetch the new files -->
-<script src="evo-data.js?v=2026-12-09-1"></script>
-<script src="dex-data.js?v=2026-12-09-1"></script>
-<script src="growth.js?v=2026-12-09-1"></script>
-<script src="regions.js?v=2026-12-09-1"></script>
-<script src="rules.js?v=2026-12-09-1"></script>
-<script src="parent.js?v=2026-12-09-1"></script>
-<script src="bey-data.js?v=2026-12-09-1"></script>
-<script src="battle.js?v=2026-12-09-1"></script>
-<script src="pokemoves.js?v=2026-12-09-1"></script>
-<script src="pokebattle.js?v=2026-12-09-1"></script>
+<script src="evo-data.js?v=2026-12-17-1"></script>
+<script src="dex-data.js?v=2026-12-17-1"></script>
+<script src="growth.js?v=2026-12-17-1"></script>
+<script src="regions.js?v=2026-12-17-1"></script>
+<script src="rules.js?v=2026-12-17-1"></script>
+<script src="parent.js?v=2026-12-17-1"></script>
+<script src="bey-data.js?v=2026-12-17-1"></script>
+<script src="battle.js?v=2026-12-17-1"></script>
+<script src="pokemoves.js?v=2026-12-17-1"></script>
+<script src="regional-data.js?v=2026-12-17-1"></script>
+<script src="pokebattle.js?v=2026-12-17-1"></script>
 <script>
 (function () {
   "use strict";
@@ -825,9 +876,9 @@
   var REFRESH_MS = 60000;
   // Change on every release: a page left open with older code reloads itself,
   // so every phone works out the same Pokémon.
-  var APP_VERSION = "2026-12-09-1";
+  var APP_VERSION = "2026-12-17-1";
   // Sent with every change; the sheet refuses changes from older pages (MIN_CLIENT_GEN in Code.gs).
-  var CLIENT_GEN = 20;
+  var CLIENT_GEN = 21;
   var STORAGE_KEY = "htrc-2026-autumn-v3";
   var START = new Date(2026, 9, 24);   // Sat 24 Oct 2026
   // The half term was 16 days; old records keep their day number from START. New records use today's.
@@ -975,6 +1026,22 @@
   // SHARDS_PER_REWARD, SHARDS_TO_CHANGE and TERA_TYPES in Code.gs.
   var SHARDS_PER_REWARD = 10;
   var SHARDS_TO_CHANGE = 50;
+  // Form Shards (17 Dec 2026): a win reward like Tera Shards (a "shard" row of the type FORM_SHARD). SHARDS_TO_CHANGE
+  // of them change a Pokémon into another form of its species (Alolan, Galarian, Hisuian, Paldean, or back), saved as
+  // an evolution of the kind "form". The same as FORM_SHARD in Code.gs. Forms: regional-data.js.
+  var FORM_SHARD = "Form";
+  var REGIONAL = typeof REGIONAL_DATA !== "undefined" ? REGIONAL_DATA : { forms: {}, groups: {}, evo: {}, moves: {} };
+  // Battle moves for the regional forms pokemoves.js has none for (the same rule, made with regional-data.js).
+  if (typeof POKE_MOVES !== "undefined") Object.keys(REGIONAL.moves).forEach(function (id) {
+    if (POKE_MOVES.by[id]) return;
+    POKE_MOVES.by[id] = REGIONAL.moves[id].map(function (mv) { POKE_MOVES.list.push(mv); return POKE_MOVES.list.length - 1; });
+  });
+  // Form id -> the group of forms it belongs to (its species and that species' regional forms).
+  var FORM_GROUP_OF = (function () {
+    var g = {};
+    Object.keys(REGIONAL.groups).forEach(function (s) { REGIONAL.groups[s].forEach(function (d) { g[d] = REGIONAL.groups[s]; }); });
+    return g;
+  })();
   var TERA_TYPES = ["Normal", "Fire", "Water", "Electric", "Grass", "Ice", "Fighting", "Poison", "Ground", "Flying", "Psychic", "Bug", "Rock", "Ghost", "Dragon", "Dark", "Steel", "Fairy"];
   // Levels came in at 2026-10-28 05:30 UTC: a Pokémon caught from then on starts at Lv.5 (see isFreshCatch).
   var LEVELS_FROM = 1793165400000;
@@ -2371,7 +2438,7 @@
     return KIDS.map(function (k) {
       var m = partnerOf(k.id, w), score = studyWins(k.id, wk.from, wk.to), color = BATTLE_COLORS[k.id] || "#7b3fe4";
       if (!m) return { name: k.name, monName: "", level: 0, type: "Normal", dex: 0, species: 0, img: "", score: score, color: color };
-      return { name: k.name, monName: (m.c.shiny ? "✨" : "") + m.c.name, level: m.level, type: monEntry(Regions.speciesOf(m.c.dex) || m.c.dex)[1],
+      return { name: k.name, monName: (m.c.shiny ? "✨" : "") + m.c.name, level: m.level, type: monTypeOf(m),
         dex: m.c.dex, species: Regions.speciesOf(m.c.dex) || m.c.dex,
         img: artUrl(m.c.dex, m.c.shiny), img2: spriteUrl(m.c.dex, m.c.shiny), score: score, color: color, teraType: teraTypeOf(m), teraGem: teraGemUrl(teraTypeOf(m)), terastal: !!m.teraType };
     });
@@ -2874,6 +2941,8 @@
           m.evolvedAt = Math.max(m.evolvedAt || 0, step ? step.level : Growth.minLevel(x.to));
         }
         m.evos.push({ v: x, from: [m.c.name, m.c.dex], to: [Growth.nameOf(x.to), x.to] });
+        // Changed with Form Shards: from now on it has the type of its form (see monTypeOf).
+        if (x.kind === "form") m.formChanged = true;
         m.c.name = Growth.nameOf(x.to);
         m.c.dex = x.to;
         return;
@@ -2970,6 +3039,8 @@
     var counts = {};
     (state.kids[kidId].shards || []).forEach(function (s) { if (s.shardType) counts[s.shardType] = (counts[s.shardType] || 0) + (Number(s.count) || 0); });
     (state.kids[kidId].teras || []).forEach(function (t) { if (t.teraType) counts[t.teraType] = (counts[t.teraType] || 0) - (Number(t.spent) || SHARDS_TO_CHANGE); });
+    // Form Shards (counts[FORM_SHARD]): SHARDS_TO_CHANGE for each form change this child made.
+    (state.kids[kidId].evolves || []).forEach(function (v) { if (v.kind === "form") counts[FORM_SHARD] = (counts[FORM_SHARD] || 0) - SHARDS_TO_CHANGE; });
     Object.keys(counts).forEach(function (t) { if (counts[t] < 0) counts[t] = 0; });
     return counts;
   }
@@ -2978,8 +3049,19 @@
   }
   // A Pokémon's Tera Type: the last change made for it, or its first (primary) type.
   function teraTypeOf(m) {
-    return m.teraType || monEntry(Regions.speciesOf(m.c.dex) || m.c.dex)[1];
+    return m.teraType || monTypeOf(m);
   }
+  // A Pokémon's own (first) type: its species' type, or for one changed with Form Shards the type of its form now
+  // (Alolan Vulpix: Ice). A regional form reached before Form Shards (an old evolution) keeps its species' type,
+  // so nothing already in a box changed when Form Shards came in (17 Dec 2026).
+  function monTypeOf(m) {
+    return (m.formChanged && formTypeOf(m.c.dex)) || monEntry(Regions.speciesOf(m.c.dex) || m.c.dex)[1];
+  }
+  // Regional forms (regional-data.js): a form's own first type ("" for a Pokémon that is not a regional form),
+  // its name, and the other forms of its species it can change into with Form Shards.
+  function formTypeOf(dex) { var f = REGIONAL.forms[dex]; return f ? f[1] : ""; }
+  function formName(dex) { var f = REGIONAL.forms[dex]; return f ? f[0] : Growth.nameOf(dex) || monEntry(dex)[0]; }
+  function formOptions(dex) { return (FORM_GROUP_OF[dex] || []).filter(function (d) { return d !== Number(dex); }); }
   // A record a trade depends on is never deleted: one that paid for a trade, caught a traded Pokémon,
   // or paid for an evolution of a traded Pokémon (deleting it would change a Pokémon in another box).
   function inTrade(id) {
@@ -3011,7 +3093,8 @@
     var isPartner = partnerId === m.id;
     var b = make("button", "box-mon" + (isPartner ? " partner" : "") + (m.asleep ? " asleep" : ""));
     b.type = "button";
-    b.style.setProperty("--tint", c.mon[2]);
+    var formType = m.formChanged ? formTypeOf(c.dex) : "";
+    b.style.setProperty("--tint", formType ? TYPE_COLOURS[formType] || c.mon[2] : c.mon[2]);
     b.setAttribute("aria-label", "#" + (m.no + 1) + " " + c.name + " level " + m.level + (isPartner ? ", partner" : "") +
       (m.ready.length ? ", ready to evolve" : "") + (m.asleep ? ", resting" : ""));
     b.appendChild(make("span", "no", "#" + (m.no + 1)));
@@ -3071,6 +3154,9 @@
     } else {
       shardBox.textContent = "💎 Tera Shards: none yet · Fill your Poké Ball and pick Tera Shards!";
     }
+    var formShards = shards[FORM_SHARD] || 0;
+    el("boxFormShards").textContent = "🌏 Form Shards: " + (formShards ? formShards + " · " + SHARDS_TO_CHANGE +
+      " change a Pokémon into its Alolan, Galarian, Hisuian or Paldean form!" : "none yet · Fill your Poké Ball and pick Form Shards!");
     el("boxRegion").textContent = regionText(current, w);
     renderBeys();
     if (openMonId && el("monSheet").className.indexOf("show") >= 0) fillMon(openMonId);
@@ -3119,8 +3205,9 @@
     el("mdName").textContent = "#" + (m.no + 1) + " " + (c.shiny ? "✨ Shiny " : "") + c.name + " Lv." + m.level;
     var typeBox = el("mdType");
     typeBox.innerHTML = "";
-    var type = make("span", "md-type", c.mon[1]);
-    type.style.background = c.mon[2];
+    var formType = m.formChanged ? formTypeOf(c.dex) : "";
+    var type = make("span", "md-type", formType || c.mon[1]);
+    type.style.background = formType ? TYPE_COLOURS[formType] || "#9c8f6b" : c.mon[2];
     typeBox.appendChild(type);
     var tera = teraTypeOf(m);
     var teraChip = make("span", "md-type", "✦ Tera: " + tera);
@@ -3153,6 +3240,13 @@
       tb.onclick = function () { openTera(m.id, tera, teraOptions); };
       pb.appendChild(tb);
     }
+    var forms = formOptions(c.dex);
+    if (forms.length && !m.asleep && (teraCounts[FORM_SHARD] || 0) >= SHARDS_TO_CHANGE) {
+      var fb = make("button", "btn purple small", "🌏 Change form (" + SHARDS_TO_CHANGE + " Form Shards)");
+      fb.type = "button";
+      fb.onclick = function () { openForm(m.id); };
+      pb.appendChild(fb);
+    }
     var how = el("mdHow");
     how.innerHTML = "";
     var rec = recordOf(id), prize = m.c.tier ? TIERS[m.c.tier - 1] : null, gift = giftOf(id), evt = eventOf(id), aw = awardOf(id), bd = badgeOf(id), lg = legendOf(id), wk = weekOf(id);
@@ -3177,14 +3271,15 @@
       row.appendChild(sprite(e.to[1], "", e.to[0], c.shiny));
       row.appendChild(document.createTextNode(e.to[0]));
       var v = e.v, src = v.source && recordOf(v.source);
-      var how = v.kind === "level" ? "⬆ Level up" : v.kind === "stone" ? "💎 Mega Stone" : src ? recordText(src) : "";
+      var how = v.kind === "level" ? "⬆ Level up" : v.kind === "stone" ? "💎 Mega Stone" : v.kind === "form" ? "🌏 Form Shards" : src ? recordText(src) : "";
       row.appendChild(make("small", "", "✨ " + (how ? how + " · " : "") + whenText(src || v)));
       evo.appendChild(row);
     });
     var next = Growth.nextOf(c.dex);
     if (next.length) evo.appendChild(make("div", "md-line", "⬆ Next: " + next.map(function (n) { return n.name + " (Lv." + n.level + ")"; }).join(", ")));
     if (m.stones.length) evo.appendChild(make("div", "md-line", "💎 With a Mega Stone: " + m.stones.map(function (n) { return n.name; }).join(", ")));
-    if (!next.length && !m.stones.length) evo.appendChild(make("div", "md-line", done.length ? "🏁 Final form!" : "This Pokémon does not evolve."));
+    if (!next.length && !m.stones.length) evo.appendChild(make("div", "md-line", done.some(function (e) { return e.v.kind !== "form"; }) ? "🏁 Final form!" : "This Pokémon does not evolve."));
+    if (forms.length) evo.appendChild(make("div", "md-line", "🌏 Other forms: " + forms.map(formName).join(", ") + " (" + SHARDS_TO_CHANGE + " Form Shards)"));
     return true;
   }
 
@@ -3925,6 +4020,8 @@
     });
     el("rwShardPick").className = "";
   };
+  // Form Shards instead of catching: 10 of them (one kind only, no type to pick).
+  el("rwForm").onclick = function () { finishReward({ shards: true, shardType: FORM_SHARD }); };
   el("rwShardBack").onclick = function () {
     el("rwShardPick").className = "hidden";
     el("rwPick").className = "reward-pick";
@@ -4043,6 +4140,11 @@
   // The old Pokémon glows white, then the evolved one pops out.
   function celebrateEvolve(evo, mid) {
     if (evo.trade) { celebrateTrade(evo.trade, mid); return; }
+    if (evo.shard && evo.shard.type === FORM_SHARD) {
+      show(formShardArt(evo.shard.count), "🌏 You got " + evo.shard.count + " Form Shards!",
+        (mid ? mid + "  ·  " : "") + SHARDS_TO_CHANGE + " Form Shards change a Pokémon into its Alolan, Galarian, Hisuian or Paldean form! Look in your 🎒 Pokémon box!");
+      return;
+    }
     if (evo.shard) {
       show(make("div", "shard-big", "💎"), "💎 You got " + evo.shard.count + " " + evo.shard.type + " Tera Shards!",
         (mid ? mid + "  ·  " : "") + "50 shards of one type change a Pokémon's Tera Type! Look in your 🎒 Pokémon box!");
@@ -4155,6 +4257,117 @@
       el("teraSheet").className = "sheet";
       show(teraIntro(teraArt(artwork(m.c.dex, m.c.name, undefined, m.c.shiny), type)), "✦ " + m.c.name + " Terastallized into " + type + " type!", "Its Tera Type is now " + type + " · in a Pokémon Battle it uses " + type + " moves!");
     });
+  }
+
+  // Change a Pokémon into another form of its species for 50 Form Shards. Saved like a level-up evolution (kind
+  // "form", so later evolutions start from the new form); the sheet checks the box, that the two forms belong
+  // together and the shards (see addGrowthEvolve_ in Code.gs). A retry after "Not saved" sends the same row again,
+  // so the shards are never spent twice.
+  var formTry = null, formSaving = false;
+  function openForm(id) {
+    var m = world().mons[id];
+    if (!m || m.owner !== current || m.asleep) return;
+    var options = formOptions(m.c.dex);
+    if (!options.length) return;
+    el("evTitle").textContent = "🌏 Change " + m.c.name + "'s form? (" + SHARDS_TO_CHANGE + " Form Shards)";
+    var list = el("evList");
+    list.innerHTML = "";
+    options.forEach(function (to) {
+      var name = formName(to), type = formTypeOf(to) || monEntry(to)[1];
+      var b = make("button", "evo-choice");
+      b.type = "button";
+      var pair = make("div", "pair");
+      pair.appendChild(sprite(m.c.dex, "", m.c.name, m.c.shiny));
+      pair.appendChild(make("span", "arrow", "➜"));
+      pair.appendChild(sprite(to, "", name, m.c.shiny));
+      b.appendChild(pair);
+      b.appendChild(make("div", "", name + " · " + type));
+      b.onclick = function () { saveForm(m, to, b); };
+      list.appendChild(b);
+    });
+    closeSheets();
+    openSheet("evoSheet");
+  }
+  function saveForm(m, to, button) {
+    var who = current;
+    if (formSaving || (shardCounts(who)[FORM_SHARD] || 0) < SHARDS_TO_CHANGE || m.asleep) return;
+    var ev = formTry && formTry.kid === who && formTry.target === m.id && formTry.from === m.c.dex && formTry.to === to ? formTry :
+      { id: newId(), kid: who, type: "evolve", kind: "form", day: todayIndex(), target: m.id, from: m.c.dex, to: to };
+    button.disabled = true;
+    formSaving = true;
+    commit({ action: "evolve", evolve: ev }, function () {
+      if (state.kids[who].evolves.some(function (v) { return v.id === ev.id; })) return;
+      state.kids[who].evolves = state.kids[who].evolves.concat([{ id: ev.id, kid: who, type: "evolve", day: ev.day, target: ev.target, source: "", kind: "form", to: ev.to, from: ev.from, stone: 0, seq: localSeq() }]);
+    }, function (ok, refused) {
+      button.disabled = false;
+      formSaving = false;
+      formTry = !ok && !refused ? ev : null;
+      if (!ok) return;
+      el("evoSheet").className = "sheet";
+      celebrateForm(m, to);
+    });
+  }
+  // Twinkling stars around a picture (positions and delays fixed, so it looks the same each time).
+  function addSparks(box, n) {
+    for (var i = 0; i < n; i++) {
+      var sp = make("span", "fs-spark", "✦");
+      sp.style.left = (8 + (i * 37) % 84) + "%";
+      sp.style.top = (6 + (i * 53) % 82) + "%";
+      sp.style.setProperty("--delay", ((i * 0.27) % 1.8).toFixed(2) + "s");
+      box.appendChild(sp);
+    }
+  }
+  // The popup after a form change (see .form-stage in the CSS): the old form charges up in a swirl of light, a flash,
+  // then the new form bursts out in the colour of its new type.
+  function celebrateForm(m, to) {
+    var name = formName(to), type = formTypeOf(to) || monEntry(Regions.speciesOf(to) || to)[1];
+    var stage = make("div", "form-stage");
+    stage.style.setProperty("--oc", TYPE_COLOURS[monTypeOf(m)] || "#9c8f6b");
+    stage.style.setProperty("--fc", TYPE_COLOURS[type] || "#b98cff");
+    stage.appendChild(make("span", "fs-swirl"));
+    var old = artwork(m.c.dex, m.c.name, "pop fs-old", m.c.shiny);
+    stage.appendChild(old);
+    var orbColours = ["var(--fc)", "#fff", "var(--oc)", "#b98cff", "#7fe9ff"];
+    for (var i = 0; i < 14; i++) {
+      var orb = make("span", "fs-orb");
+      orb.style.setProperty("--a", (i * 25.7) + "deg");
+      orb.style.setProperty("--delay", (0.15 + (i % 7) * 0.12) + "s");
+      orb.style.setProperty("--c", orbColours[i % orbColours.length]);
+      stage.appendChild(orb);
+    }
+    stage.appendChild(make("span", "fs-flash"));
+    show(stage, "🌏 " + m.c.name + " is changing its form!", "");
+    setTimeout(function () {
+      if (!el("ovArt").contains(stage)) return;
+      stage.removeChild(old);
+      Array.prototype.slice.call(stage.querySelectorAll(".fs-orb")).forEach(function (x) { stage.removeChild(x); });
+      stage.insertBefore(make("span", "fs-rays"), stage.firstChild.nextSibling);
+      stage.appendChild(artwork(to, name, "pop fs-new", m.c.shiny));
+      addSparks(stage, 10);
+      el("ovBig").textContent = "🌏 " + m.c.name + " changed into " + (m.c.shiny ? "✨" : "") + name + "!";
+      el("ovMid").textContent = "It is " + type + " type now! · " + SHARDS_TO_CHANGE + " Form Shards used";
+    }, EVOLVE_MS);
+  }
+  // The Form Shards prize: a crystal in the region colours (drawn here, so it is sharp at any size), "×10".
+  var FORM_GEM_SVG = '<svg viewBox="0 0 100 120" aria-hidden="true"><defs>' +
+    '<linearGradient id="fsgA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#9ff0ff"/></linearGradient>' +
+    '<linearGradient id="fsgB" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset="1" stop-color="#ff9ad5"/></linearGradient>' +
+    '<linearGradient id="fsgC" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fe9ff"/><stop offset=".55" stop-color="#8f7bff"/><stop offset="1" stop-color="#5a2fd6"/></linearGradient>' +
+    '<linearGradient id="fsgD" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8ad8"/><stop offset=".55" stop-color="#b06bff"/><stop offset="1" stop-color="#4b1fb0"/></linearGradient>' +
+    '<linearGradient id="fsgS" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>' +
+    '<clipPath id="fsgClip"><polygon points="50,4 82,34 76,86 50,116 24,86 18,34"/></clipPath></defs>' +
+    '<polygon points="50,4 18,34 50,48" fill="url(#fsgA)"/><polygon points="50,4 82,34 50,48" fill="url(#fsgB)"/>' +
+    '<polygon points="18,34 24,86 50,116 50,48" fill="url(#fsgC)"/><polygon points="82,34 76,86 50,116 50,48" fill="url(#fsgD)"/>' +
+    '<polyline points="18,34 50,48 82,34 M50,48 50,116" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.2"/>' +
+    '<polygon points="50,4 82,34 76,86 50,116 24,86 18,34" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/>' +
+    '<g clip-path="url(#fsgClip)"><rect class="fs-sheen" x="20" y="-10" width="26" height="140" fill="url(#fsgS)" transform="rotate(18 50 60)"/></g>' +
+    '<path d="M36 22 L40 30 L32 26 Z" fill="#fff" opacity=".9"/></svg>';
+  function formShardArt(count) {
+    var gem = make("div", "fs-gem");
+    gem.innerHTML = FORM_GEM_SVG;
+    gem.appendChild(make("span", "fs-count", "×" + count));
+    addSparks(gem, 6);
+    return gem;
   }
 
   function celebrateTrade(t, mid) {

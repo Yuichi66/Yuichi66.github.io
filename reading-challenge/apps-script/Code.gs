@@ -40,8 +40,8 @@ var SHINY_COL = 13;
 var MAX_ID = 40;
 // Pages older than this may work out Pokémon differently, so their changes are refused.
 var MIN_CLIENT_GEN = 20;
-// Tells pages that this sheet code knows trades (2) and levels, level-up evolutions and Mega Stones (3), the Poké Ball meter (4), all 1,025 Pokémon and regions (5), shiny Pokémon (6), French (7), prize Pokémon (8), no end date, holiday events (9; the parent PIN was dropped on 14 Nov), prize balls from books again (10), school awards (11), gym badges (12), rank legends (13), great weeks (14), Seneca (15), resting Pokémon (17; 16 took them away for good and was never used), Beyblades (18), bonus Beyblades (19), Tera Shards (20).
-var SERVER_GEN = 20;
+// Tells pages that this sheet code knows trades (2) and levels, level-up evolutions and Mega Stones (3), the Poké Ball meter (4), all 1,025 Pokémon and regions (5), shiny Pokémon (6), French (7), prize Pokémon (8), no end date, holiday events (9; the parent PIN was dropped on 14 Nov), prize balls from books again (10), school awards (11), gym badges (12), rank legends (13), great weeks (14), Seneca (15), resting Pokémon (17; 16 took them away for good and was never used), Beyblades (18), bonus Beyblades (19), Tera Shards (20), Form Shards (21).
+var SERVER_GEN = 21;
 // A gym badge or rank legend can give a Beyblade instead of a Pokémon: the row keeps "mon" empty and the Beyblade
 // id (1-MAX_BEY, see bey-data.js) in "total". Such rows are only sent to pages from this gen: an older page would
 // show the badge as a Pokémon with none.
@@ -60,6 +60,17 @@ var SHARD_GEN = 20;
 var SHARDS_PER_REWARD = 10;
 var SHARDS_TO_CHANGE = 50;
 var TERA_TYPES = ["Normal", "Fire", "Water", "Electric", "Grass", "Ice", "Fighting", "Poison", "Ground", "Flying", "Psychic", "Bug", "Rock", "Ghost", "Dragon", "Dark", "Steel", "Fairy"];
+// Form Shards (17 Dec 2026): a win reward of 10 shards like Tera Shards, saved as a "shard" row of the type FORM_SHARD.
+// 50 of them change a Pokémon into another form of its species (Alolan, Galarian, Hisuian, Paldean, or back): an
+// "evolve" row of the kind "form" (like a level-up evolution, so later evolutions start from the new form). Such rows
+// are only sent to pages from FORM_GEN: an older page cannot show the new forms. FORM_GROUPS: each species with its
+// regional forms (national dex / form ids), the same as REGIONAL_DATA.groups in regional-data.js.
+var FORM_GEN = 21;
+var FORM_SHARD = "Form";
+var FORM_GROUPS = [[19,10091],[20,10092],[26,10100],[27,10101],[28,10102],[37,10103],[38,10104],[50,10105],[51,10106],[52,10107,10161],[53,10108],[58,10229],[59,10230],[74,10109],[75,10110],[76,10111],[77,10162],[78,10163],[79,10164],[80,10165],[83,10166],[88,10112],[89,10113],[100,10231],[101,10232],[103,10114],[105,10115],[110,10167],[122,10168],[128,10250,10251,10252],[144,10169],[145,10170],[146,10171],[157,10233],[194,10253],[199,10172],[211,10234],[215,10235],[222,10173],[263,10174],[264,10175],[503,10236],[549,10237],[554,10176],[555,10177],[562,10179],[570,10238],[571,10239],[618,10180],[628,10240],[705,10241],[706,10242],[713,10243],[724,10244]];
+function sameFormGroup_(a, b) {
+  return a !== b && FORM_GROUPS.some(function (g) { return g.indexOf(a) >= 0 && g.indexOf(b) >= 0; });
+}
 // Resting Pokémon (types "sleep" and "wake") are only sent to pages from this gen: an older page would file them as books.
 var REST_GEN = 17;
 var REST_TYPES = ["sleep", "wake"];
@@ -97,7 +108,7 @@ var BADGE_NAMES = { maths: "Times tables", latin: "Latin", french: "French", mym
 var PASS_RATE = 0.8;
 var NO_QUIZ = "No quiz";
 // Evolutions from a level or a Mega Stone: "title" holds this word instead of the record that paid for it.
-var GROWTH_KINDS = ["level", "stone"];
+var GROWTH_KINDS = ["level", "stone", "form"];
 
 function doGet(e) {
   return json_(snapshot_(Number(e && e.parameter && e.parameter.gen) || 0));
@@ -141,7 +152,7 @@ function doPost(e) {
 function snapshot_(gen) {
   var rows = entriesSheet_().getDataRange().getValues().slice(1);
   var entries = rows.filter(function (r) {
-    return r[0] !== "" && r[2] !== "release" && (REST_TYPES.indexOf(r[2]) < 0 || gen >= REST_GEN) && (!isBeyRow_(r) || gen >= BEY_GEN) && (r[2] !== "bonus" || gen >= BONUS_GEN) && (r[2] !== "shard" && r[2] !== "tera" || gen >= SHARD_GEN);
+    return r[0] !== "" && r[2] !== "release" && (REST_TYPES.indexOf(r[2]) < 0 || gen >= REST_GEN) && (!isBeyRow_(r) || gen >= BEY_GEN) && (r[2] !== "bonus" || gen >= BONUS_GEN) && (r[2] !== "shard" && r[2] !== "tera" || gen >= SHARD_GEN) && (!isFormRow_(r) || gen >= FORM_GEN);
   }).map(function (r) {
     var base = { id: String(r[0]), kid: String(r[1]), type: String(r[2]), day: Number(r[3]), site: String(r[5]), mon: Number(r[MON_COL - 1]) || 0 };
     // When the sheet wrote a book (the holiday event counts books by this, see addEventMon_).
@@ -269,7 +280,7 @@ function checkReward_(id, entry, trade, shard) {
     if (shard.type !== "shard" || Number(shard.day) !== Number(entry.day) || !shard.id) throw new Error("Bad Tera Shards");
     if (String(shard.kid) !== String(entry.kid)) throw new Error("Bad Tera Shards");
     if (String(shard.source || "") !== id) throw new Error("Unknown reward for the Tera Shards");
-    if (TERA_TYPES.indexOf(String(shard.shardType)) < 0 || Number(shard.count) !== SHARDS_PER_REWARD) throw new Error("Bad Tera Shards");
+    if ((TERA_TYPES.indexOf(String(shard.shardType)) < 0 && String(shard.shardType) !== FORM_SHARD) || Number(shard.count) !== SHARDS_PER_REWARD) throw new Error("Bad Tera Shards");
   }
 }
 
@@ -343,8 +354,9 @@ function partnerOf_(x) { return String(x.partner || "").slice(0, MAX_ID); }
 function shinyOf_(x) { return x.shiny === 1 && monOf_(x) !== "" ? 1 : ""; }
 
 function isGrowthRow_(r) { return r[2] === "evolve" && GROWTH_KINDS.indexOf(String(r[4])) >= 0; }
+function isFormRow_(r) { return r[2] === "evolve" && String(r[4]) === "form"; }
 
-// An evolution from reaching a level, or from a Mega Stone. The page checks the level and the species
+// An evolution from reaching a level, from a Mega Stone, or a form change for 50 Form Shards. The page checks the level and the species
 // (the sheet has no Pokémon data); the sheet checks the box, the order of evolutions and the stones.
 // "site" = the Pokémon (record that caught it), "score" = new form, "total" = form before, "correct" = stone number.
 function addGrowthEvolve_(ev) {
@@ -357,6 +369,7 @@ function addGrowthEvolve_(ev) {
   if (!isInt_(to) || to <= 0 || to > MAX_FORM || !isInt_(from) || from <= 0 || from > MAX_FORM || to === from) throw new Error("Bad evolution");
   if (!isInt_(day) || day < 0 || day > MAX_DAY) throw new Error("Bad day");
   if (ev.kind === "level" && id !== "lv-" + target + "-" + from) throw new Error("Bad evolution");
+  if (ev.kind === "form" && !sameFormGroup_(from, to)) throw new Error("Bad evolution");
   var rows = entriesSheet_().getDataRange().getValues().slice(1);
   var same = rows.filter(function (r) { return String(r[0]) === id; })[0];
   if (same) {
@@ -369,6 +382,13 @@ function addGrowthEvolve_(ev) {
   // Evolutions of one Pokémon (saved by any child) follow each other: this one starts where the last one ended.
   var last = rows.filter(function (r) { return isGrowthRow_(r) && String(r[5]) === target; }).pop();
   if (last && Number(last[6]) !== from) throw new Error(NOT_POSSIBLE);
+  // A form change of a Pokémon that has not evolved at all: it must still be the Pokémon its record caught (a page
+  // that has not reloaded after a delete would otherwise spend the shards on a form the Pokémon no longer has).
+  if (ev.kind === "form" && !last) {
+    var caught = rows.filter(function (r) { return String(r[0]) === target; })[0];
+    var oldEvolved = rows.some(function (r) { return r[2] === "evolve" && !isGrowthRow_(r) && String(r[5]) === target; });
+    if (caught && Number(caught[MON_COL - 1]) > 0 && !oldEvolved && Number(caught[MON_COL - 1]) !== from) throw new Error(NOT_POSSIBLE);
+  }
   var stone = "";
   if (ev.kind === "stone") {
     var used = stonesUsed_(kid, rows);
@@ -376,7 +396,19 @@ function addGrowthEvolve_(ev) {
     if (used >= stonesEarned_(kid)) throw new Error("Not possible: no Mega Stone left.");
     stone = used + 1;
   }
+  if (ev.kind === "form" && formShards_(kid, rows) < SHARDS_TO_CHANGE) throw new Error("Not possible: not enough Form Shards.");
   entriesSheet_().appendRow([id, kid, "evolve", day, ev.kind, target, to, from, stone, new Date(), "", ""]);
+}
+
+// Form Shards a child has: grants (10 each) minus 50 for each form change they made, never below 0.
+function formShards_(kid, rows) {
+  var n = 0;
+  rows.forEach(function (r) {
+    if (String(r[1]) !== kid) return;
+    if (r[2] === "shard" && String(r[5]) === FORM_SHARD) n += Number(r[6]) || 0;
+    if (isFormRow_(r)) n -= SHARDS_TO_CHANGE;
+  });
+  return Math.max(0, n);
 }
 
 function stonesUsed_(kid, rows) {
