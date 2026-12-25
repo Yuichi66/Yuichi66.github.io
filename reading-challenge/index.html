@@ -486,7 +486,7 @@
   .whos b { color: var(--yellow); display: block; }
 
   .overlay { text-align: center; color: #fff; }
-  .overlay-inner { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .overlay-inner { position: relative; min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
   .overlay .big { font-size: 40px; font-weight: bold; color: var(--yellow); text-shadow: 3px 3px 0 var(--red); }
   .overlay .mid { font-size: 20px; margin-top: 10px; }
   .overlay .ball.huge { width: 140px; height: 140px; border-width: 6px; animation: wobble .5s ease-in-out 3; }
@@ -856,17 +856,19 @@
 </div>
 
 <!-- every ?v= is the same as APP_VERSION: change them all together so phones fetch the new files -->
-<script src="evo-data.js?v=2026-12-17-1"></script>
-<script src="dex-data.js?v=2026-12-17-1"></script>
-<script src="growth.js?v=2026-12-17-1"></script>
-<script src="regions.js?v=2026-12-17-1"></script>
-<script src="rules.js?v=2026-12-17-1"></script>
-<script src="parent.js?v=2026-12-17-1"></script>
-<script src="bey-data.js?v=2026-12-17-1"></script>
-<script src="battle.js?v=2026-12-17-1"></script>
-<script src="pokemoves.js?v=2026-12-17-1"></script>
-<script src="regional-data.js?v=2026-12-17-1"></script>
-<script src="pokebattle.js?v=2026-12-17-1"></script>
+<script src="evo-data.js?v=2026-12-25-1"></script>
+<script src="dex-data.js?v=2026-12-25-1"></script>
+<script src="growth.js?v=2026-12-25-1"></script>
+<script src="regions.js?v=2026-12-25-1"></script>
+<script src="rules.js?v=2026-12-25-1"></script>
+<script src="parent.js?v=2026-12-25-1"></script>
+<script src="bey-data.js?v=2026-12-25-1"></script>
+<script src="battle.js?v=2026-12-25-1"></script>
+<script src="pokemoves.js?v=2026-12-25-1"></script>
+<script src="regional-data.js?v=2026-12-25-1"></script>
+<script src="battlefx.js?v=2026-12-25-1"></script>
+<script src="revealfx.js?v=2026-12-25-1"></script>
+<script src="pokebattle.js?v=2026-12-25-1"></script>
 <script>
 (function () {
   "use strict";
@@ -876,7 +878,7 @@
   var REFRESH_MS = 60000;
   // Change on every release: a page left open with older code reloads itself,
   // so every phone works out the same Pokémon.
-  var APP_VERSION = "2026-12-17-1";
+  var APP_VERSION = "2026-12-25-1";
   // Sent with every change; the sheet refuses changes from older pages (MIN_CLIENT_GEN in Code.gs).
   var CLIENT_GEN = 21;
   var STORAGE_KEY = "htrc-2026-autumn-v3";
@@ -2447,6 +2449,12 @@
   // (Terastallized ones too, as they are when it starts), with a special-move cut-in for every big hit.
   // Who wins is the same rule as every battle: the most Poké Balls filled by study Saturday to Friday.
   var BIRTHDAY_BATTLE = { days: ["2026-12-05", "2026-12-06"], names: ["TAIGA", "LEO"] };
+  // The rendered stage of a week's Pokémon Battle (battle-fx/): the same on every phone, a new one each battle.
+  var BATTLE_STAGES = ["volcano", "sea", "snow", "forest"];
+  function battleLook(wk) {
+    var fortnight = Math.floor(Date.parse(wk.mon + "T00:00:00Z") / (14 * 864e5));
+    return { dir: "battle-fx/", stage: BATTLE_STAGES[fortnight % BATTLE_STAGES.length] };
+  }
   function renderBirthdayBattle() {
     var box = el("birthdayBattle"), today = Rules.dayKey(Date.now()), wk = battleWeek();
     box.innerHTML = "";
@@ -2460,7 +2468,7 @@
     var b = make("button", "btn purple small", "▶ Watch the Birthday Battle!");
     b.type = "button"; b.id = "watchBirthday";
     b.onclick = function () {
-      PokeBattle.play({ seed: "birthday-" + wk.mon, note: "Poké Balls filled by study, " + range, fighters: pokeFighters(wk),
+      PokeBattle.play({ seed: "birthday-" + wk.mon, note: "Poké Balls filled by study, " + range, fighters: pokeFighters(wk), look: battleLook(wk),
         birthday: { names: BIRTHDAY_BATTLE.names }, onEnd: render });
     };
     body.appendChild(b);
@@ -2486,7 +2494,7 @@
       b.type = "button"; b.id = "watchBattle";
       b.onclick = function () {
         var o = { seed: wk.mon, note: "Poké Balls filled by study, " + range, onEnd: render };
-        if (poke) { o.fighters = pokeFighters(wk); PokeBattle.play(o); } else { o.fighters = battleFighters(wk); BeyBattle.play(o); }
+        if (poke) { o.fighters = pokeFighters(wk); o.look = battleLook(wk); PokeBattle.play(o); } else { o.fighters = battleFighters(wk); BeyBattle.play(o); }
       };
       body.appendChild(b);
     }
@@ -3706,6 +3714,7 @@
   el("openMaths").onclick = function () { openSheet("mathsSheet"); };
 
   function show(artNode, big, mid) {
+    stopLight();
     showingGift = null;
     showingNews = "";
     var art = el("ovArt");
@@ -3721,6 +3730,7 @@
     el("overlay").className = "overlay show";
   }
   el("ovClose").onclick = function () {
+    stopLight();
     giftClosed();
     newsClosed();
     el("overlay").className = "overlay";
@@ -4154,6 +4164,7 @@
     var old = artwork(from[1], from[0], undefined, evo.shiny);
     old.className = "pop evolving";
     show(old, "What? " + from[0] + " is evolving!", mid || "");
+    playLight("evolve", EVOLVE_MS / 1000);
     setTimeout(function () {
       var art = el("ovArt");
       if (!art.contains(old)) return;
@@ -4381,6 +4392,15 @@
   }
 
   // Ball wobbles, then the next Pokémon pops out.
+  // The light show behind the picture on the message screen (one at a time).
+  var lightShow = null;
+  function stopLight() { if (lightShow) lightShow.stop(); lightShow = null; }
+  function playLight(kind, build) {
+    stopLight();
+    // not after OK was pressed, and not with "Reduce Motion" on
+    if (typeof RevealFX === "undefined" || RevealFX.calm || !el("overlay").classList.contains("show")) return;
+    lightShow = RevealFX.play(document.querySelector("#overlay .overlay-inner"), { kind: kind, at: el("ovArt"), build: build });
+  }
   function catchPokemon(item, ballCls, bigPrefix, mid) {
     var ball = make("div", "ball huge " + ballCls);
     var c = catches().byId[item.id];
@@ -4393,6 +4413,7 @@
       if (!art.contains(ball)) return;
       art.innerHTML = "";
       art.appendChild(artwork(mon[3], mon[0], undefined, shiny));
+      playLight("catch", 0);
     }, CATCH_WOBBLE_MS);
   }
 

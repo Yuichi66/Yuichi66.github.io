@@ -169,6 +169,8 @@ var PokeBattle = (function () {
       f.tera = !!(f.teraType && (f.teraType !== f.type || f.terastal));
       f.battleType = f.tera ? f.teraType : f.type;
     });
+    var FX = opts.look && typeof BattleFX !== "undefined" ? BattleFX.create(opts.look) : null;
+    function fxOn() { return !!(FX && FX.ready(W, H)); }
     var root = document.createElement("div");
     root.className = "bb"; root.id = "pokeBattle";
     root.setAttribute("data-phase", "intro");
@@ -343,7 +345,9 @@ var PokeBattle = (function () {
           hitSound(sound, tu.crit || tu.ko);
           s.shake = Math.max(s.shake, tu.ko ? 0.05 : tu.crit ? 0.03 : 0.018);
           if (tu.mv[4] === "Electric" || tu.ko) s.flash = 1;
+          var before = s.parts.length;
           burst(tu.tgt, tu.mv, tu.cut ? 90 : tu.crit || tu.ko ? 46 : 26);
+          if (fxOn() && FX.has(tu.mv)) s.parts.length = before; // rendered instead; burst still uses its random numbers
           if (tu.cut) { s.flash = 1; s.shake = Math.max(s.shake, 0.06); }
           if (tu.crit && !tu.ko) s.texts = (s.texts || []).concat([{ text: "Critical hit!", at: t, i: tu.tgt }]);
           if (tu.dmg === 0) say("It missed!");
@@ -399,6 +403,7 @@ var PokeBattle = (function () {
 
     // ---------- drawing ----------
     function drawField() {
+      if (fxOn()) { FX.stage(g, W, H); return; }
       var sky = g.createLinearGradient(0, 0, 0, H);
       sky.addColorStop(0, "#5ec8ff"); sky.addColorStop(0.45, "#bdeaff"); sky.addColorStop(0.46, "#8fd16a"); sky.addColorStop(1, "#3f8f3a");
       g.fillStyle = sky; g.fillRect(0, 0, W, H);
@@ -496,7 +501,7 @@ var PokeBattle = (function () {
           twinkle(Math.cos(ang) * w * 0.42, Math.sin(ang) * w * 0.36, w * 0.09, ph);
         }
         // blink when hit: the picture again, added on top (only the Pokémon lights up; its clear background adds nothing)
-        if (hitNow) { g.globalCompositeOperation = "lighter"; g.globalAlpha = alpha * 0.85; g.drawImage(pic, -w / 2, -w / 2, w, w); g.drawImage(pic, -w / 2, -w / 2, w, w); }
+        if (hitNow) { g.globalCompositeOperation = "lighter"; g.globalAlpha = alpha * (fxOn() ? 0.4 : 0.85); g.drawImage(pic, -w / 2, -w / 2, w, w); if (!fxOn()) g.drawImage(pic, -w / 2, -w / 2, w, w); }
       } else drawBall(0, 0, w * 0.3, 0);
       g.restore();
       if (k < 0.8) { // the white flash as it comes out
@@ -513,6 +518,8 @@ var PokeBattle = (function () {
       var fa = s.fainted[i], a = fa !== undefined ? 1 - clamp((s.t - fa - 0.6) / 0.6, 0, 0.55) : 1;
       // three lines: child and level / Pokémon / HP bar
       var cw = Math.min(p.s * 1.15, W * 0.45), ch = cw * 0.5, x = p.x - cw / 2, y = p.y - p.s * 0.62 - ch;
+      // on the rendered stage the front cards sit at their feet, so they never cover the one at the back
+      if (fxOn() && n === 3 && i !== 1) { cw *= 0.86; ch = cw * 0.5; x = p.x - cw / 2; y = p.y + p.s * 0.56; }
       g.save(); g.globalAlpha = a;
       g.fillStyle = "rgba(255,255,255,.94)"; g.strokeStyle = "#1d1d1f"; g.lineWidth = Math.max(2, cw * 0.02);
       round(x, y, cw, ch, ch * 0.18); g.fill(); g.stroke();
@@ -550,6 +557,7 @@ var PokeBattle = (function () {
     // the move on its way from attacker to target
     function drawMove(e) {
       var d = st.t - e.at, a = spot(e.tu.att), b = spot(e.tu.tgt), look = e.mv[3], c1 = e.mv[1], c2 = e.mv[2];
+      if (fxOn() && FX.move(g, e, st, spot, HIT)) return;
       if (d < 0.2 || d > HIT + 0.25) return;
       var q = clamp((d - 0.2) / (HIT - 0.2), 0, 1), x = a.x + (b.x - a.x) * q, y = a.y + (b.y - a.y) * q, S = a.s * (e.tu.cut ? 1.7 : 1);
       g.save(); g.globalCompositeOperation = "lighter"; g.lineCap = "round"; g.lineJoin = "round";
@@ -699,15 +707,18 @@ var PokeBattle = (function () {
     function draw() {
       var s = st, t = s.t;
       g.setTransform(DPR, 0, 0, DPR, 0, 0);
-      if (!bgCache || bgCache.width !== canvas.width || bgCache.height !== canvas.height) {
-        bgCache = document.createElement("canvas"); bgCache.width = canvas.width; bgCache.height = canvas.height;
+      if (!bgCache || bgCache.width !== canvas.width || bgCache.height !== canvas.height || bgCache.fx !== fxOn()) {
+        bgCache = document.createElement("canvas"); bgCache.width = canvas.width; bgCache.height = canvas.height; bgCache.fx = fxOn();
         var real = g; g = bgCache.getContext("2d"); g.setTransform(DPR, 0, 0, DPR, 0, 0); drawField(); g = real;
       }
-      g.fillStyle = "#3f8f3a"; g.fillRect(0, 0, W, H);
+      g.fillStyle = fxOn() ? "#120806" : "#3f8f3a"; g.fillRect(0, 0, W, H);
       g.save();
       var sh = (CALM ? 0 : s.shake) * Math.min(W, H);
       g.translate((Math.random() - 0.5) * sh * 2, (Math.random() - 0.5) * sh * 2);
+      g.save();
+      if (fxOn()) FX.camera(g, W, H, s, spot, HIT);
       g.drawImage(bgCache, 0, 0, W, H);
+      if (fxOn()) FX.under(g, s, spot, HIT);
       if (opts.birthday) drawBalloons(t);
       // back first, then the front two
       [1, 0, 2].slice(0, n).forEach(function (i) { if (i < n) drawMon(i); });
@@ -720,6 +731,8 @@ var PokeBattle = (function () {
         else { g.beginPath(); g.arc(0, 0, p.size, 0, 6.283); g.fill(); }
         g.restore();
       });
+      if (fxOn()) FX.over(g, W, H, s, spot, HIT);
+      g.restore();
       for (var i = 0; i < n; i++) drawCard(i);
       (s.texts || []).forEach(function (x2) {
         var d = t - x2.at; if (d > 1) return;
@@ -730,7 +743,7 @@ var PokeBattle = (function () {
         g.restore();
       });
       g.restore();
-      if (s.flash > 0) { g.fillStyle = "rgba(255,255,255," + s.flash * (CALM ? 0.15 : 0.55) + ")"; g.fillRect(0, 0, W, H); }
+      if (s.flash > 0) { g.fillStyle = "rgba(255,255,255," + s.flash * (CALM ? 0.15 : fxOn() ? 0.22 : 0.55) + ")"; g.fillRect(0, 0, W, H); }
       // title
       if (t < 1.6) {
         var a1 = clamp((1.6 - t) / 0.3, 0, 1), S = Math.min(W, H);
